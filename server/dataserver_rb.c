@@ -1,0 +1,198 @@
+
+#include <stdlib.h>
+#include <string.h>
+
+#include "dataserver_rb.h"
+
+typedef struct {
+    struct list_head head;
+
+    size_t bs;
+} ds_rb_bs_t;
+
+
+int ds_rb_init(ds_rb_t *rb, size_t size)
+{
+    rb->pread = rb->pwrite = 0;
+    rb->data = (uint8_t*)malloc(size);
+    if (!rb->data)
+        return -1;
+    rb->size = size;
+    rb->flag = 0;
+
+    pthread_cond_init(&rb->cond, NULL);
+    pthread_mutex_init(&rb->lock, NULL);
+
+    INIT_LIST_HEAD(&rb->queue);
+    pthread_mutex_init(&rb->queue_lock, NULL);
+    return 0;
+}
+
+int ds_rb_deinit(ds_rb_t *rb)
+{
+    uint8_t *data;
+
+    pthread_mutex_lock(&rb->lock);
+    data = rb->data;
+    rb->data = NULL;
+    pthread_mutex_unlock(&rb->lock);
+
+    if (data)
+        free(data);
+    rb->pread = rb->pwrite = 0;
+    rb->size = 0;
+    rb->flag = 0;
+    pthread_cond_destroy(&rb->cond);
+    pthread_mutex_destroy(&rb->lock);
+
+    {
+        ds_rb_bs_t *rbs, *tmp;
+        pthread_mutex_lock(&rb->queue_lock);
+        list_for_each_entry_safe(rbs, tmp, &rb->queue, head) {
+            list_del(&rbs->head);
+            free(rbs);
+        }
+        pthread_mutex_unlock(&rb->queue_lock);
+        pthread_mutex_destroy(&rb->queue_lock);
+    }
+    return 0;
+}
+
+int ds_rb_empty(ds_rb_t *rb)
+{
+    int empty;
+    pthread_mutex_lock(&rb->lock);
+    empty = (rb->pread == rb->pwrite)? 1 : 0;
+    pthread_mutex_unlock(&rb->lock);
+    return empty;
+}
+
+ssize_t ds_rb_free(ds_rb_t *rb)
+{
+    ssize_t free;
+    pthread_mutex_lock(&rb->lock);
+    free = rb->pread - rb->pwrite;
+    if (free <= 0)
+        free += rb->size;
+    pthread_mutex_unlock(&rb->lock);
+    return free - 1;
+}
+
+ssize_t ds_rb_avail(ds_rb_t *rb)
+{
+    ssize_t avail;
+    pthread_mutex_lock(&rb->lock);
+    avail = rb->pwrite - rb->pread;
+    if (avail < 0)
+        avail += rb->size;
+    pthread_mutex_unlock(&rb->lock);
+    return avail;
+}
+
+ssize_t ds_rb_read(ds_rb_t *rb, uint8_t *buf, size_t len)
+{
+    size_t todo = len;
+    size_t split;
+
+    pthread_mutex_lock(&rb->lock);
+    if (!rb->data) {
+        pthread_mutex_unlock(&rb->lock);
+        return 0;
+    }
+
+    split = ((ssize_t)(rb->pread + len) > rb->size) ? rb->size - rb->pread : 0;
+    if (split > 0) {
+        memcpy(buf, rb->data + rb->pread, split);
+        buf += split;
+        todo -= split;
+        rb->pread = 0;
+    }
+
+    memcpy(buf, rb->data + rb->pread, todo);
+
+    rb->pread = (rb->pread + todo) % rb->size;
+
+    pthread_mutex_unlock(&rb->lock);
+
+    return len;
+}
+
+ssize_t ds_rb_write(ds_rb_t *rb, const uint8_t *buf, size_t len)
+{
+    size_t todo = len;
+    size_t split;
+
+    pthread_mutex_lock(&rb->lock);
+    if (!rb->data) {
+        pthread_mutex_unlock(&rb->lock);
+        return 0;
+    }
+
+    split = ((ssize_t)(rb->pwrite + len) > rb->size) ? rb->size - rb->pwrite : 0;
+
+    if (split > 0) {
+        memcpy(rb->data + rb->pwrite, buf, split);
+        buf += split;
+        todo -= split;
+        rb->pwrite = 0;
+    }
+
+    memcpy(rb->data + rb->pwrite, buf, todo);
+
+    rb->pwrite = (rb->pwrite + todo) % rb->size;
+
+    if (len > 0)
+        pthread_cond_signal(&rb->cond);
+
+    pthread_mutex_unlock(&rb->lock);
+    return len;
+}
+
+int ds_rb_set_flag(ds_rb_t *rb, int flag)
+{
+    pthread_mutex_lock(&rb->lock);
+    rb->flag |= flag;
+    pthread_mutex_unlock(&rb->lock);
+    return 0;
+}
+
+int ds_rb_get_flag(ds_rb_t *rb)
+{
+    int flag;
+    pthread_mutex_lock(&rb->lock);
+    flag = rb->flag;
+    pthread_mutex_unlock(&rb->lock);
+    return flag;
+}
+
+int ds_rb_queue_block(ds_rb_t *rb, size_t bs)
+{
+    ds_rb_bs_t *rbs = (ds_rb_bs_t *)malloc(sizeof(ds_rb_bs_t));
+    if (!rbs)
+        return -1;
+
+    rbs->bs = bs;
+
+    pthread_mutex_lock(&rb->queue_lock);
+    list_add_tail(&rbs->head, &rb->queue);
+    pthread_mutex_unlock(&rb->queue_lock);
+
+    return 0;
+}
+
+int ds_rb_dequeue_block(ds_rb_t *rb, size_t *bs)
+{
+    int ret = 0;
+    pthread_mutex_lock(&rb->queue_lock);
+    if (list_empty(&rb->queue)) {
+        *bs = 0;
+        ret = -1;
+    } else {
+        ds_rb_bs_t *rbs = list_first_entry(&rb->queue, ds_rb_bs_t, head);
+        *bs = rbs->bs;
+        list_del(&rbs->head);
+        free(rbs);
+    }
+    pthread_mutex_unlock(&rb->queue_lock);
+    return ret;
+}
