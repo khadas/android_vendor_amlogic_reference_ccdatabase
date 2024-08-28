@@ -2,8 +2,13 @@ OUTPUT_FILES := libccdataserver_client.so libccdataserver_client.a ccdataserver
 TEST_FILES := ccds_debug
 PLUGIN_FILES := libdebug_plugin.so
 
+DEBUG_ASAN := 0
+
+ifeq ($(DEBUG_ASAN),1)
 ASAN_CFLAGS := -fsanitize=address -fno-omit-frame-pointer -fsanitize-recover=address
 ASAN_LDFLAGS := -lasan
+endif
+
 CFLAGS	:= -Wall -g -O0 -fPIC $(ASAN_CFLAGS)
 LDFLAGS := $(ASAN_LDFLAGS)
 OUT_DIR ?= ./build
