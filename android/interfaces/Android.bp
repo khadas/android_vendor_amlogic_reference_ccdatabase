@@ -1,0 +1,8 @@
+
+package {
+    default_applicable_licenses: ["vendor_amlogic_ccdatabase_license"],
+}
+
+subdirs = [
+    "ccdataserver",
+]

@@ -1,0 +1,7 @@
+package vendor.amlogic.hardware.ccdataserver@1.0;
+
+interface ICCDataCallback {
+    oneway onDataReady();
+};
+
+

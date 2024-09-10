@@ -9,9 +9,19 @@
 
 #include "dataserver_reader_inner.h"
 
+#ifdef LOG_LOGCAT
+
+#define LOG_TAG "ccdataserver"
+#include <log/log.h>
+#define ds_inf(_fmt_,...) ALOGI("%s:%d "_fmt_, __func__, __LINE__, ##__VA_ARGS__)
+#define ds_err(_fmt_,...) ALOGE("%s:%d "_fmt_, __func__, __LINE__, ##__VA_ARGS__)
+
+#else
+
 #define ds_inf(_fmt_,...) printf("I %s:%d "_fmt_"\n", __func__, __LINE__, ##__VA_ARGS__)
 #define ds_err(_fmt_,...) printf("E %s:%d "_fmt_"\n", __func__, __LINE__, ##__VA_ARGS__)
 
+#endif
 
 struct vbi_data_s {
     unsigned int vbi_type:8;

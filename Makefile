@@ -28,6 +28,7 @@ DATASERVER_SRCS := \
 	server/dataserver_reader_userdata.c\
 	server/dataserver_process.c\
 	server/dataserver_utils.c\
+	server/dataserver_inner.c\
 	server/dataserver_socketserver.c\
 	server/main.c\
 

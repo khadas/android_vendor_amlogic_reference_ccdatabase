@@ -13,9 +13,20 @@
 #include "dataserver_inner.h"
 #include "dataserver_utils.h"
 
+#ifdef LOG_LOGCAT
+
+#define LOG_TAG "ccdataserver"
+#include <log/log.h>
+#define ds_inf(_fmt_,...) ALOGI("%s:%d "_fmt_, __func__, __LINE__, ##__VA_ARGS__)
+#define ds_err(_fmt_,...) ALOGE("%s:%d "_fmt_, __func__, __LINE__, ##__VA_ARGS__)
+
+#else
 
 #define ds_inf(_fmt_,...) printf("I %s:%d "_fmt_"\n", __func__, __LINE__, ##__VA_ARGS__)
 #define ds_err(_fmt_,...) printf("E %s:%d "_fmt_"\n", __func__, __LINE__, ##__VA_ARGS__)
+
+#endif
+
 
 #define DEFAULT_RB_SIZE (1024 * 4)
 
@@ -87,6 +98,9 @@ ds_data_callback_fn_t ds_data_fn = {
 static int cmd_src_set(ds_connection_t *conn,
         uint8_t *cmd, size_t cmd_size, uint8_t *resp, size_t resp_size)
 {
+    (void)cmd_size;
+    (void)resp_size;
+
     char dev_name[MAX_NAME_SIZE + 1] = {'\0'};
     char cli_name[MAX_NAME_SIZE + 1] = {'\0'};
 
@@ -136,6 +150,10 @@ ko:
 static int cmd_src_unset(ds_connection_t *conn,
         uint8_t *cmd, size_t cmd_size, uint8_t *resp, size_t resp_size)
 {
+    (void)cmd;
+    (void)cmd_size;
+    (void)resp_size;
+
     ds_inf("cmd[src_unset]: dev[%s] client[%s]", conn->device, conn->client);
 
     int ret = ds_reader_stop(conn->device, &ds_data_fn, conn);
@@ -158,6 +176,10 @@ ko:
 static int cmd_src_para_vbi_type(ds_connection_t *conn,
         uint8_t *cmd, size_t cmd_size, uint8_t *resp, size_t resp_size)
 {
+    (void)cmd;
+    (void)cmd_size;
+    (void)resp_size;
+
     strncpy(conn->settings, (char *)cmd, MAX_SETTINGS_SIZE);
     conn->settings[MAX_SETTINGS_SIZE] = '\0';
 
@@ -169,6 +191,9 @@ static int cmd_src_para_vbi_type(ds_connection_t *conn,
 static int cmd_rb_en(ds_connection_t *conn,
         uint8_t *cmd, size_t cmd_size, uint8_t *resp, size_t resp_size)
 {
+    (void)cmd_size;
+    (void)resp_size;
+
     int rb_size = -1;
 
     if (sscanf((char *)cmd, "rb_en %i", &rb_size) == 1) {
@@ -238,6 +263,9 @@ static void debug_unload(void *args)
 static int cmd_debug_load(ds_connection_t *conn,
         uint8_t *cmd, size_t cmd_size, uint8_t *resp, size_t resp_size)
 {
+    (void)cmd_size;
+    (void)resp_size;
+
     char plugin[512] = {0};
     int size = 0;
 
@@ -267,6 +295,10 @@ static int cmd_debug_load(ds_connection_t *conn,
 static int cmd_debug_unload(ds_connection_t *conn,
         uint8_t *cmd, size_t cmd_size, uint8_t *resp, size_t resp_size)
 {
+    (void)cmd;
+    (void)cmd_size;
+    (void)resp_size;
+
     debug_unload(conn);
     {
         assert(resp_size >= 3);
@@ -278,6 +310,9 @@ static int cmd_debug_unload(ds_connection_t *conn,
 static int cmd_stat(ds_connection_t *conn,
         uint8_t *cmd, size_t cmd_size, uint8_t *resp, size_t resp_size)
 {
+    (void)cmd;
+    (void)cmd_size;
+
     int ret = 0;
     int cnt = 0;
 
@@ -332,6 +367,9 @@ static int size_controls = sizeof(controls) / sizeof(controls[0]);
 static int cmd_help(ds_connection_t *conn,
         uint8_t *cmd, size_t cmd_size, uint8_t *resp, size_t resp_size)
 {
+    (void)cmd;
+    (void)cmd_size;
+
     int ret;
     int cnt = 0;
 
@@ -391,11 +429,19 @@ int process_control_msg(ds_connection_t *conn,
 
 int process_response_msg(ds_connection_t *conn, uint8_t *msg_body, size_t size_body)
 {
+    (void)conn;
+    (void)msg_body;
+    (void)size_body;
+
     return 0;
 }
 
 int process_event_msg(ds_connection_t *conn, uint8_t *msg_body, size_t size_body)
 {
+    (void)conn;
+    (void)msg_body;
+    (void)size_body;
+
     return 0;
 }
 

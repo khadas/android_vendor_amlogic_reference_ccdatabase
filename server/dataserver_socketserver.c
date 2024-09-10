@@ -11,27 +11,36 @@
 #include <poll.h>
 #include <sys/eventfd.h>
 
-#include "dataserver_rb.h"
-#include "dataserver_reader.h"
-#include "dataserver_reader_inner.h"
-#include "dataserver_message.h"
-#include "dataserver_process.h"
-#include "dataserver_utils.h"
+#ifdef BUILD_FOR_ANDROID
+#include <netinet/tcp.h>
+#endif
+
 #include "dataserver_inner.h"
 
 #include "list.h"
 
+#ifdef LOG_LOGCAT
+
+#define LOG_TAG "ccdataserver"
+#include <log/log.h>
+#define ds_inf(_fmt_,...) ALOGI("%s:%d "_fmt_, __func__, __LINE__, ##__VA_ARGS__)
+#define ds_err(_fmt_,...) ALOGE("%s:%d "_fmt_, __func__, __LINE__, ##__VA_ARGS__)
+
+#else
 
 #define ds_inf(_fmt_,...) printf("I %s:%d "_fmt_"\n", __func__, __LINE__, ##__VA_ARGS__)
 #define ds_err(_fmt_,...) printf("E %s:%d "_fmt_"\n", __func__, __LINE__, ##__VA_ARGS__)
+
+#endif
 
 
 /*The global ipc server*/
 static ds_server_t server;
 
 
-static int do_read(int fd, void *buf, size_t count)
+static int do_read(ds_connection_t *conn, void *buf, size_t count)
 {
+    int fd = conn->fd;
     int n = read(fd, buf, count);
     if (n < 0) {
         ds_err("fd[%d] read error, err(%d:%s)", fd, errno, strerror(errno));
@@ -43,8 +52,9 @@ static int do_read(int fd, void *buf, size_t count)
     return n;
 }
 
-static int do_write(int fd, void *buf, size_t count)
+static int do_write(ds_connection_t *conn, void *buf, size_t count)
 {
+    int fd = conn->fd;
     int sent = 0;
     while (sent < count) {
         int n = write(fd, (uint8_t *)buf + sent, count - sent);
@@ -65,18 +75,24 @@ static void *connection_task(void *args)
         prctl(PR_SET_NAME, name);
     }
 
+#ifdef BUILD_FOR_ANDROID
+    {
+        int val = 1;
+        errno = 0;
+        if (setsockopt(conn->fd, SOL_SOCKET, SO_KEEPALIVE, &val, sizeof(val))) {
+            ds_err("setsockopt SO_KEEPALIVE failed. err(%d/%s)", errno, strerror(errno));
+        }
+        int keepidle = 20;
+        int keepinterval = 3;
+        setsockopt(conn->fd, SOL_TCP, TCP_KEEPIDLE, &keepidle, sizeof(keepidle));
+        setsockopt(conn->fd, SOL_TCP, TCP_KEEPINTVL, &keepinterval, sizeof(keepinterval));
+
+    }
+#endif
+
     ds_inf("connection fd[%d] session started", conn->fd);
 
     int n;
-
-    /*Assume the size is no more than these values*/
-    #define MAX_MESSAGE_SIZE 1024
-    #define MAX_RESP_SIZE 1024
-
-    uint8_t buf[MAX_MESSAGE_SIZE];
-    uint8_t b_resp[MAX_RESP_SIZE];
-
-    #define DS_CONN_BUF_MAX_SIZE (1024 * 5 + 128)
 
     while (conn->active) {
         fd_set rfds, wfds;
@@ -99,216 +115,64 @@ static void *connection_task(void *args)
         if (!conn->active)
             break;
 
-        if (FD_ISSET(conn->fd, &rfds)) {
+        if (FD_ISSET(conn->fd, &rfds)) {//data_in proc
 
-            n = do_read(conn->fd, buf, sizeof(ds_msg_head_t));
-            if (n < 0)
+            ret = ds_connection_manage_data_in(conn);
+            if (ret == -3)
                 break;
-
-            if (n != sizeof(ds_msg_head_t)) {
-                ds_err("invalid msg, ignore");
+            if (ret == -1)
                 continue;
-            }
-
-            ds_msg_head_t *h = (ds_msg_head_t *)buf;
-
-            char s[64];
-            d2s(s, sizeof(s), (uint8_t *)&h->magic, 4);
-
-            ds_inf("sess fd[%d]: recv(%d) msg[m:%s t:%d, l:%d]",
-                    conn->fd, n, s, h->type, h->size);
-
-            n = do_read(conn->fd, h->body, h->size);
-            if (n < 0)
-                goto end;
-
-            if (n != h->size) {
-                ds_err("invalid msg, ignore");
-                continue;
-            }
-
-            switch (h->type) {
-
-            case DS_T_CNTL:
-                ret = process_control_msg(conn, h->body, h->size, b_resp, sizeof(b_resp));
-                if (ret) {
-                    ds_msg_head_t h_resp = {
-                        .magic = DS_MAGIC,
-                        .type = DS_T_RESP,
-                        .size = ret,
-                    };
-                    ret = do_write(conn->fd, &h_resp, sizeof(h_resp));
-                    if (ret < 0)
-                        goto end;
-                    ret = do_write(conn->fd, b_resp, h_resp.size);
-                    if (ret < 0)
-                        goto end;
-                } else {
-                    ds_err("[ERROR] failed to process control msg");
-
-                    strcpy((char *)b_resp, "ko");
-                    ds_msg_head_t h_resp = {
-                        .magic = DS_MAGIC,
-                        .type = DS_T_RESP,
-                        .size = 3,
-                    };
-                    ret = do_write(conn->fd, &h_resp, sizeof(h_resp));
-                    if (ret < 0)
-                        goto end;
-                    ret = do_write(conn->fd, b_resp, h_resp.size);
-                    if (ret < 0)
-                        goto end;
-                }
-                break;
-
-            case DS_T_RESP:
-                ret = process_response_msg(conn, h->body, h->size);
-                break;
-
-            case DS_T_EVNT:
-                ret = process_event_msg(conn, h->body, h->size);
-                break;
-
-            case DS_T_DATA:
-                ret = process_data_msg(conn, h->body, h->size);
-                break;
-
-            default:
-                ds_err("unknown msg type[%d]", h->type);
-                break;
-            }
-
         }
 
-        if (FD_ISSET(conn->fd, &wfds)) {
-            int flag = ds_rb_get_flag(&conn->rb);
-            int ready = flag & DS_RB_FLAG_READY;
+        if (FD_ISSET(conn->fd, &wfds)) {//data_out proc
 
-            if (!ready)
+            ret = ds_connection_manage_data_out(conn);
+            if (ret == -3)
+                break;
+            if (ret == -1)
                 continue;
 
-            int overflow = flag & DS_RB_FLAG_OVERFLOW;
-            int block = flag & DS_RB_FLAG_BLOCK;
-
-            if (!overflow) {
-                size_t size = 0;
-
-                if (block) {/*block mode*/
-                    size_t bs = 0;
-                    int ret = ds_rb_dequeue_block(&conn->rb, &bs);
-                    if (ret == 0 && bs > 0) {
-                        ssize_t avai = ds_rb_avail(&conn->rb);
-                        if (avai < size) {
-                            ds_err("avai(%zd) < bs(%zu), something incorrect",
-                                avai, size);
-                            break;
-                        }
-                        size = bs;
-
-                        if (size > DS_CONN_BUF_MAX_SIZE) {
-                            ds_err("DS_CONN_BUF_MAX_SIZE(%d) is not suitable for block mode, meet(%zd)",
-                                    DS_CONN_BUF_MAX_SIZE, size);
-                            break;
-                        }
-                    }
-
-                } else {//stream mode
-                    size = ds_rb_avail(&conn->rb);
-                    if (size > DS_CONN_BUF_MAX_SIZE)
-                        size = DS_CONN_BUF_MAX_SIZE;
-                }
-
-                if (size) {
-
-                    if (!conn->buf) {
-                        conn->buf = (uint8_t *)malloc(DS_CONN_BUF_MAX_SIZE);
-
-                        if (!conn->buf) {
-                            ds_err("memory fail");
-                            break;
-                        }
-                    }
-
-                    ds_rb_read(&conn->rb, conn->buf, size);
-
-                    ds_msg_head_t h_data = {
-                        .magic = DS_MAGIC,
-                        .type = DS_T_DATA,
-                        .size = size,
-                    };
-                    int ret = do_write(conn->fd, &h_data, sizeof(h_data));
-                    if (ret < 0)
-                        break;
-                    ret = do_write(conn->fd, conn->buf, size);
-                    if (ret < 0)
-                        break;
-
-                    conn->data_cnt_out += size;
-                }
-
-            } else {
-
-                char s_overflow[] = "rb_overflow";
-
-                ds_msg_head_t h_evnt = {
-                    .magic = DS_MAGIC,
-                    .type = DS_T_EVNT,
-                    .size = sizeof(s_overflow),
-                };
-                int ret = do_write(conn->fd, &h_evnt, sizeof(h_evnt));
-                if (ret < 0)
-                    break;
-                ret = do_write(conn->fd, s_overflow, h_evnt.size);
-                if (ret < 0)
-                    break;
-            }
         }
     }
 
 end:
-    conn->active = 0;
-
-    ds_reader_stop(conn->device, &ds_data_fn, conn);
-
-    if (conn->buf)
-        free(conn->buf);
-
-    if (DS_RB_IS_READY(&conn->rb))
-        ds_rb_deinit(&conn->rb);
+    ds_connection_cleanup(conn);
 
     ds_inf("connection to [%s] fd[%d] session finished", conn->client, conn->fd);
 
     return NULL;
 }
 
-static int cleanup_connections(ds_server_t *server, int force)
+static int init_connection(ds_connection_t *conn, void *priv)
 {
-    ds_connection_t *conn, *conn_tmp;
-    list_for_each_entry_safe(conn, conn_tmp, &server->conns, head) {
-
-        if (!force && conn->active)
-            continue;
-
-        list_del(&conn->head);
-
-        conn->active = 0;
-        close(conn->fd);
-
-        ds_inf("connection closing... fd[%d] dev[%s] cli[%s]",
-                conn->fd, conn->device, conn->client);
-
-        pthread_join(conn->thread, NULL);
-
-        ds_inf("connection closed, fd[%d] dev[%s] cli[%s]",
-                conn->fd, conn->device, conn->client);
-
-        if (conn->dbg_free)
-            conn->dbg_free(conn);
-
-        free(conn);
-    }
-
+    conn->fd = (int)priv;
     return 0;
+}
+
+static void deinit_connection(ds_connection_t *conn)
+{
+    close(conn->fd);
+}
+
+static int start_connection(ds_connection_t *conn)
+{
+    return pthread_create(&conn->thread, NULL, connection_task, conn);
+}
+
+static void stop_connection(ds_connection_t *conn)
+{
+    ds_inf("connection closing... fd[%d] dev[%s] cli[%s]",
+            conn->fd, conn->device, conn->client);
+
+    conn->active = 0;
+
+    //todo: fixme
+    //close(conn->fd);
+
+    pthread_join(conn->thread, NULL);
+
+    ds_inf("connection closed, fd[%d] dev[%s] cli[%s]",
+            conn->fd, conn->device, conn->client);
 }
 
 static void *server_task(void *args)
@@ -358,37 +222,31 @@ static void *server_task(void *args)
         ds_inf("connection fd[%d], start session... ",
                 connfd);
 
-        ds_connection_t *conn =
-            (ds_connection_t *)calloc(1, sizeof(ds_connection_t));
+        ds_connection_t *conn = ds_connection_create();
 
         if (conn) {
 
-            conn->fd = connfd;
-            conn->server = server;
+            conn->init = init_connection;
+            conn->deinit = deinit_connection;
+            conn->start = start_connection;
+            conn->stop = stop_connection;
+            conn->read = do_read;
+            conn->write = do_write;
 
-            INIT_LIST_HEAD(&conn->controls);
-
-            conn->active = 1;
-            int ret = pthread_create(&conn->thread, NULL, connection_task, conn);
-
-            if (ret == 0) {
-                list_add_tail(&conn->head, &server->conns);
-
-            } else {
-                free(conn);
-
-                ds_err("connection fd[%d], failed to start session due to thread failure, err(%d)",
-                        server->fd, ret);
+            ret = ds_connection_start(server, conn, (void *)connfd);
+            if (ret != 0) {
+                ds_err("connection fd[%d], session start fail", connfd);
             }
+
         } else {
             ds_err("memory fail");
         }
 
 next:
-        cleanup_connections(server, 0);
+        ds_server_cleanup_connections(server, 0);
     }
 
-    cleanup_connections(server, 1);
+    ds_server_cleanup_connections(server, 1);
 
     server->running = 0;
 
@@ -397,15 +255,40 @@ next:
     return NULL;
 }
 
+static int init_server(ds_server_t *server, void *arg1, void *arg2)
+{
+    server->fd = (int)arg1;
+    server->evt_fd = (int)arg2;
+    return 0;
+}
+
+static void deinit_server(ds_server_t *server)
+{
+    if (server->fd != -1) {
+        close(server->fd);
+        server->fd = -1;
+    }
+    if (server->evt_fd != -1) {
+        close(server->evt_fd);
+        server->evt_fd = -1;
+    }
+}
+
+static int stop_server(ds_server_t *server)
+{
+    {
+        int64_t pad = 1;
+        write(server->evt_fd, &pad, sizeof(pad));
+    }
+    return 0;
+}
+
 int socket_server_start_unix(const char *socket_path)
 {
-    /*init the server inst*/
-    INIT_LIST_HEAD(&server.conns);
+    int fd;
+    int evt_fd;
 
-    server.fd = -1;
-    server.running = 0;
-
-    if ((server.fd = socket(AF_UNIX, SOCK_STREAM, 0)) < 0) {
+    if ((fd = socket(AF_UNIX, SOCK_STREAM, 0)) < 0) {
         ds_err("open socket fail");
         return -1;
     }
@@ -418,47 +301,40 @@ int socket_server_start_unix(const char *socket_path)
     size = offsetof(struct sockaddr_un, sun_path) + strlen(s_un.sun_path);
     unlink(socket_path);
 
-    if (bind(server.fd, (struct sockaddr *)&s_un, size) < 0) {
+    if (bind(fd, (struct sockaddr *)&s_un, size) < 0) {
         ds_err("bind error, err(%d:%s)", errno, strerror(errno));
-        close(server.fd);
+        close(fd);
         return -1;
     }
 
     ds_inf("socket ready.");
 
-    if (listen(server.fd, 20) < 0) {
+    if (listen(fd, 20) < 0) {
         ds_err("listen error, err(%d:%s)", errno, strerror(errno));
-        close(server.fd);
+        close(fd);
         return -1;
     }
 
-    server.running = 1;
-    server.evt_fd = eventfd(0, 0);
+    evt_fd = eventfd(0, 0);
 
-    int ret = pthread_create(&server.thread, NULL, server_task, &server);
+    server.init = init_server;
+    server.deinit = deinit_server;
+    server.stop = stop_server;
 
-    if (ret != 0)
-        close(server.fd);
+    int ret = ds_server_start(&server, (void*)fd, (void*)evt_fd, server_task);
+
+    if (ret != 0) {
+        close(evt_fd);
+        close(fd);
+    }
 
     return ret;
 }
 
 int socket_server_stop_unix(void)
 {
-    server.running = 0;
-
-    {
-        int64_t pad = 1;
-        write(server.evt_fd, &pad, sizeof(pad));
-    }
-
     ds_inf("unix server closing...");
-
-    pthread_join(server.thread, NULL);
-
-    close(server.fd);
-    close(server.evt_fd);
-
+    ds_server_stop(&server);
     ds_inf("unix server closed.");
 
     return 0;

@@ -1,0 +1,22 @@
+
+package {
+    default_applicable_licenses: ["vendor_amlogic_ccdatabase_license"],
+}
+
+cc_library_static {
+    name: "libccdataserver_client_static",
+    defaults: ["libccdataserver_client_defaults"],
+    srcs: [
+        "hidl_client.cpp",
+        "dataserver_client.cpp",
+    ],
+    export_include_dirs: ["."],
+}
+
+cc_library_shared {
+    name: "libccdataserver_client",
+    defaults: ["libccdataserver_client_defaults"],
+    whole_static_libs: ["libccdataserver_client_static"],
+    export_include_dirs: ["."],
+}
+

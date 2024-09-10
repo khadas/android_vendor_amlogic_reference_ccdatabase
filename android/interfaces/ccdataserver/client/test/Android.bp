@@ -1,0 +1,20 @@
+
+package {
+    default_applicable_licenses: ["vendor_amlogic_ccdatabase_license"],
+}
+
+cc_binary {
+    name: "ccds_debug_static",
+    defaults: ["libccdataserver_client_defaults"],
+    srcs: ["debug_client.c"],
+    static_libs: ["libccdataserver_client_static"],
+}
+
+cc_binary {
+    name: "ccds_debug",
+    defaults: ["libccdataserver_client_defaults"],
+    srcs: ["debug_client.c"],
+    shared_libs: [
+        "libccdataserver_client",
+    ],
+}

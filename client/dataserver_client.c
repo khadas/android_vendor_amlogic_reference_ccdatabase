@@ -299,6 +299,21 @@ ds_conn_t* dataserver_connect_ip(uint32_t addr, uint32_t port)
         usleep(100 * 1000);
     }
 
+#ifdef BUILD_FOR_ANDROID
+    {
+        int val = 1;
+        errno = 0;
+        if (setsockopt(sockfd, SOL_SOCKET, SO_KEEPALIVE, &val, sizeof(val))) {
+            ds_err("setsockopt SO_KEEPALIVE failed. err(%d/%s)", errno, strerror(errno));
+        }
+            ds_err("setsockopt SO_KEEPALIVE failed. err(%d/%s)", errno, strerror(errno));
+        int keepidle = 20;
+        int keepinterval = 3;
+        setsockopt(sockfd, SOL_TCP, TCP_KEEPIDLE, &keepidle, sizeof(keepidle));
+        setsockopt(sockfd, SOL_TCP, TCP_KEEPINTVL, &keepinterval, sizeof(keepinterval));
+    }
+#endif
+
     ds_connection_t *conn = calloc(1, sizeof(ds_connection_t));
     if (!conn) {
         ds_err("mem fail");

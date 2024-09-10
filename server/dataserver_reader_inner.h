@@ -51,7 +51,11 @@ typedef struct {
 
 typedef ds_reader_t* (*ds_reader_checker_t)(const char *devname);
 
+#ifdef BUILD_FOR_ANDROID
+#define _ds_readers_section __attribute__((retain, used, section("ds_readers")))
+#else
 #define _ds_readers_section __attribute__((used, section("ds_readers")))
+#endif
 #define REG_DS_READER(_func_) static ds_reader_checker_t _fn_##_func_ _ds_readers_section = _func_
 
 extern size_t __start_ds_readers;

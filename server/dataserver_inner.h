@@ -12,14 +12,8 @@ extern "C" {
 #endif
 
 /*Context of connection*/
-typedef struct {
+struct ds_connection_s {
     struct list_head head;
-
-    /*connection fd*/
-    int fd;
-
-    /*ringbuffer*/
-    ds_rb_t rb;
 
     /*tmp buf for send*/
     uint8_t *buf;
@@ -44,22 +38,57 @@ typedef struct {
 
     #define MAX_SETTINGS_SIZE 255
     char settings[MAX_SETTINGS_SIZE + 1];
-} ds_connection_t;
+
+    int (*init)(struct ds_connection_s *, void *arg);
+    void (*deinit)(struct ds_connection_s *);
+    int (*start)(struct ds_connection_s *);
+    void (*stop)(struct ds_connection_s *);
+    int (*read)(struct ds_connection_s *, void *, size_t);
+    int (*write)(struct ds_connection_s *, void *, size_t);
+
+    /*connection fd*/
+    int fd;
+
+    void *priv;
+
+    /*ringbuffer*/
+    ds_rb_t rb;
+
+};
+
+typedef struct ds_connection_s ds_connection_t;
 
 /*Context of server*/
-typedef struct {
-    /*the listened fd*/
-    int fd;
-    /*the event fd*/
-    int evt_fd;
-
+struct ds_server_s {
     /*connections to the server*/
     struct list_head conns;
 
     pthread_t thread;
     int running;
-} ds_server_t;
 
+    int (*init)(struct ds_server_s *, void *arg1, void *arg2);
+    void (*deinit)(struct ds_server_s *);
+    void (*stop)(struct ds_server_s *);
+
+    /*the listened fd*/
+    int fd;
+    /*the event fd*/
+    int evt_fd;
+
+    void *priv;
+};
+
+typedef struct ds_server_s ds_server_t;
+
+int ds_connection_manage_data_in(ds_connection_t *conn);
+int ds_connection_manage_data_out(ds_connection_t *conn);
+ds_connection_t* ds_connection_create(void);
+int ds_connection_start(ds_server_t *server, ds_connection_t *conn, void *priv);
+int ds_connection_stop(ds_connection_t *conn);
+int ds_connection_cleanup(ds_connection_t *conn);
+int ds_server_start(ds_server_t *server, void *arg1, void *arg2, void*(*task)(void*));
+int ds_server_stop(ds_server_t *server);
+int ds_server_cleanup_connections(ds_server_t *server, int force);
 
 /**
  * @brief definition for control item structure

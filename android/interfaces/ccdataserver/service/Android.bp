@@ -1,0 +1,19 @@
+
+package {
+    default_applicable_licenses: ["vendor_amlogic_ccdatabase_license"],
+}
+
+cc_binary {
+    name: "ccdataserver",
+    defaults: ["ccdataserver_defaults"],
+    vintf_fragments: ["vendor.amlogic.hardware.ccdataserver@1.0.xml"],
+    init_rc: ["ccdataserver.rc"],
+    srcs: ["service.cpp"],
+    local_include_dirs: [],
+    static_libs: ["libccdataserver_static"],
+    shared_libs: [
+        "libbinder",
+        "vendor.amlogic.hardware.ccdataserver@1.0-impl",
+        "vendor.amlogic.hardware.ccdataserver@1.0",
+    ],
+}
