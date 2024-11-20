@@ -93,8 +93,12 @@ cc_defaults {
         "libhidlbase",
         "libutils",
         "liblog",
-        "libfmq",
+        //"libfmq",
         "vendor.amlogic.hardware.ccdataserver@1.0",
+    ],
+    static_libs: [
+        "libfmq",
+        "android.hardware.common.fmq-V1-ndk",
     ],
 }
 
