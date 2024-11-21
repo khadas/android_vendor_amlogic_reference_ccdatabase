@@ -1,4 +1,5 @@
 #PRODUCT_SUPPORT_CCDATABASE?=true
+$(warning PRODUCT_SUPPORT_CCDATABASE:$(PRODUCT_SUPPORT_CCDATABASE))
 ifeq ($(PRODUCT_SUPPORT_CCDATABASE), true)
 PRODUCT_PACKAGES += \
     vendor.amlogic.hardware.ccdataserver@1.0 \

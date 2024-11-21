@@ -62,7 +62,8 @@ bool CCDSClient::Connect()
     LogI("server connected, connection:%#llx", mConnectionId);
     LogI("got CCDataServer %s", ccdataserver::V1_0::toString(mRemote).c_str());
 
-    r = mRemote->setCallback(mConnectionId, new CCDSCallbackDef());
+    mCallback = new CCDSCallback();
+    r = mRemote->setCallback(mConnectionId, mCallback);
 
     mDeathRecipient = new CCDSDeathRecipient(this);
 
@@ -159,6 +160,7 @@ CCDSClient::~CCDSClient()
 
         mRemote = nullptr;
         mDeathRecipient = nullptr;
+        mCallback = nullptr;
 
         mStatusWriteMQ = nullptr;
         mDataWriteMQ = nullptr;

@@ -159,6 +159,8 @@ uint64_t CCDataService::addConnection(CCDataConnection *conn) {
     ALOGI("Server[%p], add Conn[%p]", this, conn);
     int ret = ds_connection_start(&mDs, conn->mConn, conn);
     if (ret == 0) {
+        std::lock_guard<std::mutex> _l(mLock);
+
         mConnections.push_back(conn);
 
         ALOGE("Conn [%p], session started", conn);
@@ -171,10 +173,14 @@ uint64_t CCDataService::addConnection(CCDataConnection *conn) {
 
 CCDataConnection* CCDataService::removeConnection(uint64_t cId) {
     ALOGI("Server[%p], rm Conn[%#llx]", this, cId);
+    std::lock_guard<std::mutex> _l(mLock);
     CCDataConnection *connection = reinterpret_cast<CCDataConnection *>(cId);
-    mConnections.erase(std::remove_if(mConnections.begin(), mConnections.end(),
-            [&connection](CCDataConnection *i) { return i && (i == connection); }));
-    ds_connection_stop(connection->mConn);
+    if (std::find(mConnections.begin(), mConnections.end(), connection)
+            != mConnections.end()) {
+        mConnections.erase(std::remove_if(mConnections.begin(), mConnections.end(),
+                [&connection](CCDataConnection *i) { return i && (i == connection); }));
+        ds_connection_stop(connection->mConn);
+    }
     return 0;
 }
 

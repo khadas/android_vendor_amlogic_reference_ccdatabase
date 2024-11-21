@@ -5,6 +5,7 @@
 #include <vendor/amlogic/hardware/ccdataserver/1.0/ICCDataServer.h>
 #include <hidl/MQDescriptor.h>
 #include <hidl/Status.h>
+#include <utils/Mutex.h>
 
 #include "CCDataService.h"
 
@@ -33,6 +34,7 @@ struct CCDataServer : public ICCDataServer {
     Return<void> setCallback(uint64_t cId, const sp<::vendor::amlogic::hardware::ccdataserver::V1_0::ICCDataCallback>& cb) override;
 
     std::shared_ptr<CCDataService> mService;
+    void rmCallback(uint64_t cId);
 
     private:
         ~CCDataServer();
@@ -50,7 +52,8 @@ struct CCDataServer : public ICCDataServer {
 
         sp<DeathRecipient> mDeathRecipient;
 
-        sp<ICCDataCallback> mCallback;
+        mutable android::Mutex mLock;
+        std::map<uint64_t, sp<ICCDataCallback>> mClientCallbacks;
 
 
     // Methods from ::android::hidl::base::V1_0::IBase follow.

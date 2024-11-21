@@ -50,6 +50,7 @@ struct CCDataService {
         CCDataConnection* getConnection(uint64_t cId);
 
         std::vector<CCDataConnection *> mConnections;
+        std::mutex mLock;
 
     private:
 

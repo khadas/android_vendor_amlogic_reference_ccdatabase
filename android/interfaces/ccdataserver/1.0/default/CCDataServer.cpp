@@ -21,7 +21,6 @@ typedef MessageQueue<uint32_t, kSynchronizedReadWrite> StatusMQ;
 CCDataServer::CCDataServer()
 {
     mDeathRecipient = new DeathRecipient(this);
-    mCallback = nullptr;
 
     mService = std::make_shared<CCDataService>();
 
@@ -40,14 +39,23 @@ void CCDataServer::DeathRecipient::serviceDied(uint64_t cookie,
 
     LogI("hidlserver: connection [%#llx] died", cookie);
 
+    mServer->rmCallback(cookie);
     mServer->mService->removeConnection(cookie);
+}
+
+void CCDataServer::rmCallback(uint64_t cId)
+{
+    android::AutoMutex _l(mLock);
+    if (auto search = mClientCallbacks.find(cId); search != mClientCallbacks.end()) {
+        mClientCallbacks[cId]->unlinkToDeath(mDeathRecipient);
+        mClientCallbacks.erase(cId);
+    }
 }
 
 // Methods from ::vendor::amlogic::hardware::ccdataserver::V1_0::ICCDataServer follow.
 Return<void> CCDataServer::connect(connect_cb _hidl_cb) {
     LogI("hidlserver: connect in");
     CCDataConnection *conn = new CCDataConnection();
-
     uint64_t cid = mService->addConnection(conn);
 
     if (cid) {
@@ -64,6 +72,7 @@ Return<void> CCDataServer::connect(connect_cb _hidl_cb) {
 
 Return<int32_t> CCDataServer::disconnect(uint64_t cId) {
     LogI("hidlserver: disconnect in");
+    rmCallback(cId);
     mService->removeConnection(cId);
     return int32_t {0};
 }
@@ -140,8 +149,21 @@ Return<void> CCDataServer::prepareForWriting(uint64_t cId, int32_t size, prepare
 }
 
 Return<void> CCDataServer::setCallback(uint64_t cId, const sp<::vendor::amlogic::hardware::ccdataserver::V1_0::ICCDataCallback>& cb) {
+    android::AutoMutex _l(mLock);
+
     LogI("hidlserver: setCallback[%#llx]", cId);
-    Return<bool> ret = cb->linkToDeath(mDeathRecipient, cId);
+
+    mClientCallbacks[cId] = cb;
+    auto linked = cb->linkToDeath(mDeathRecipient, cId);
+
+    if (!linked.isOk()) {
+        LogE("transaction failed in linkToDeath.");
+    } else if (!linked) {
+        LogE("failed to linkToDeath.");
+    } else {
+        LogI("linkToDeath ok.");
+    }
+
     return Void();
 }
 

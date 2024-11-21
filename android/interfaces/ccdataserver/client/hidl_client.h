@@ -67,11 +67,7 @@ class CCDSClient : public android::RefBase {
             Return<void> onDataReady() override { onData(); return Void(); }
         };
 
-        class CCDSCallbackDef : public CCDSCallback {
-            public:
-            CCDSCallbackDef() {}
-            void onData() {}
-        };
+        sp<CCDSCallback> mCallback;
 };
 
 #endif
