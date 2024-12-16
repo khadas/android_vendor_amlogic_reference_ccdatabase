@@ -274,13 +274,12 @@ static void deinit_server(ds_server_t *server)
     }
 }
 
-static int stop_server(ds_server_t *server)
+static void stop_server(ds_server_t *server)
 {
     {
         int64_t pad = 1;
         write(server->evt_fd, &pad, sizeof(pad));
     }
-    return 0;
 }
 
 int socket_server_start_unix(const char *socket_path)
