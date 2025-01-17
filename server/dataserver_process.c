@@ -198,8 +198,7 @@ static int cmd_rb_en(ds_connection_t *conn,
 
     if (sscanf((char *)cmd, "rb_en %i", &rb_size) == 1) {
         if (rb_size >= 0) {
-            if (DS_RB_IS_READY(&conn->rb))
-                ds_rb_deinit(&conn->rb);
+            ds_rb_deinit(&conn->rb);
 
             if (ds_rb_init(&conn->rb, rb_size) == 0) {
                 assert(resp_size >= 3);

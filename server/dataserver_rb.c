@@ -30,31 +30,32 @@ int ds_rb_init(ds_rb_t *rb, size_t size)
 
 int ds_rb_deinit(ds_rb_t *rb)
 {
-    uint8_t *data;
-
     pthread_mutex_lock(&rb->lock);
-    data = rb->data;
-    rb->data = NULL;
-    pthread_mutex_unlock(&rb->lock);
 
-    if (data)
-        free(data);
-    rb->pread = rb->pwrite = 0;
-    rb->size = 0;
-    rb->flag = 0;
-    pthread_cond_destroy(&rb->cond);
-    pthread_mutex_destroy(&rb->lock);
+    if (rb->data) {
 
-    {
-        ds_rb_bs_t *rbs, *tmp;
-        pthread_mutex_lock(&rb->queue_lock);
-        list_for_each_entry_safe(rbs, tmp, &rb->queue, head) {
-            list_del(&rbs->head);
-            free(rbs);
+        free(rb->data);
+        rb->data = NULL;
+
+        rb->pread = rb->pwrite = 0;
+        rb->size = 0;
+        rb->flag = 0;
+        pthread_cond_destroy(&rb->cond);
+
+        {
+            ds_rb_bs_t *rbs, *tmp;
+            pthread_mutex_lock(&rb->queue_lock);
+            list_for_each_entry_safe(rbs, tmp, &rb->queue, head) {
+                list_del(&rbs->head);
+                free(rbs);
+            }
+            pthread_mutex_unlock(&rb->queue_lock);
+            pthread_mutex_destroy(&rb->queue_lock);
         }
-        pthread_mutex_unlock(&rb->queue_lock);
-        pthread_mutex_destroy(&rb->queue_lock);
     }
+
+    pthread_mutex_unlock(&rb->lock);
+    pthread_mutex_destroy(&rb->lock);
     return 0;
 }
 

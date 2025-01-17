@@ -211,9 +211,9 @@ int ds_reader_stop(char *devname,
     reader_inst_t *inst = NULL;
     int inst_found = 0;
 
-    ds_inf("dev[%s], cb[%p:%p]", devname, data_callback, callback_priv);
-
     pthread_mutex_lock(&inst_list_lock);
+
+    ds_inf("dev[%s], cb[%p:%p]", devname, data_callback, callback_priv);
 
     /*look for the inst(devname)*/
     list_for_each_entry(inst, &inst_list, head) {

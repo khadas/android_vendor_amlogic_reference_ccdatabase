@@ -304,8 +304,7 @@ int ds_connection_cleanup(ds_connection_t *conn)
         conn->buf = 0;
     }
 
-    if (DS_RB_IS_READY(&conn->rb))
-        ds_rb_deinit(&conn->rb);
+    ds_rb_deinit(&conn->rb);
 
     return 0;
 }
