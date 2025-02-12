@@ -173,7 +173,7 @@ ko:
     return 3;
 }
 
-static int cmd_src_para_vbi_type(ds_connection_t *conn,
+static int cmd_src_para(ds_connection_t *conn,
         uint8_t *cmd, size_t cmd_size, uint8_t *resp, size_t resp_size)
 {
     (void)cmd;
@@ -353,7 +353,8 @@ static int cmd_help(ds_connection_t *conn,
 
 static ds_control_t controls[] = {
     {.cmd = "help",              .fn = cmd_help,              .desc = "help"},
-    {.cmd = "src_para_vbi_type", .fn = cmd_src_para_vbi_type, .desc = "src_para_vbi_type <type>"},
+    {.cmd = "src_para_vbi_type", .fn = cmd_src_para, .desc = "src_para_vbi_type <type>"},
+    {.cmd = "src_para_userdata_vid", .fn = cmd_src_para, .desc = "src_para_userdata_vid <vid>"},
     {.cmd = "rb_en",             .fn = cmd_rb_en,             .desc = "rb_en <size>"},
     {.cmd = "src_set",           .fn = cmd_src_set,           .desc = "src_set <device>:<client>"},
     {.cmd = "src_unset",         .fn = cmd_src_unset,         .desc = "src_unset"},

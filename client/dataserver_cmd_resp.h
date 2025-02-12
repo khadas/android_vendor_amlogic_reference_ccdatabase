@@ -29,6 +29,12 @@ extern "C" {
 #define ds_cmd_set_source_para_vbi_type   "src_para_vbi_type %d"
 
 /**
+ * @brief Set the specific parameters for device "userdata".
+ * For multi-inst, vdec id should be set as parameter.
+ */
+#define ds_cmd_set_source_para_userdata_vid   "src_para_userdata_vid %d"
+
+/**
  * @brief Reset the data path.
  * The client can reset the data path,
  * including all the buffers links in the path, inside the data server.

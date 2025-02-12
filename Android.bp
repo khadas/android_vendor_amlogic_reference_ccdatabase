@@ -35,6 +35,7 @@ cc_library_static {
         "server/dataserver_reader_vbi.c",
         "server/dataserver_reader_random.c",
         "server/dataserver_reader_userdata.c",
+        "server/dataserver_reader_userdata_mediaproxy.c",
         "server/dataserver_process.c",
         "server/dataserver_utils.c",
         "server/dataserver_inner.c",

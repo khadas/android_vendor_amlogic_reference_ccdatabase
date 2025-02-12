@@ -39,14 +39,18 @@ typedef struct {
     int running;
 
     void* (*read_task)(void *);
+
+    size_t priv;
 } reader_inst_t;
 
 typedef void* (*ds_read_task_t)(void *);
-typedef int (*ds_read_set_t)(int fd, const char *settings);
+typedef int (*ds_read_set_t)(reader_inst_t *inst, const char *settings);
+typedef int (*ds_read_close_t)(reader_inst_t *inst);
 
 typedef struct {
     ds_read_task_t task;
     ds_read_set_t set;
+    ds_read_close_t close;
 } ds_reader_t;
 
 typedef ds_reader_t* (*ds_reader_checker_t)(const char *devname);

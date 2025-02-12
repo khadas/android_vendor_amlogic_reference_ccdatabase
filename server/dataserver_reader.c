@@ -134,7 +134,7 @@ int ds_reader_start(const char *devname, const char *settings,
                 if (reader) {
 
                     if (reader->set)
-                        reader->set(inst->fd, settings);
+                        reader->set(inst, settings);
 
                     inst->read_task = reader->task;
 
@@ -263,6 +263,10 @@ int ds_reader_stop(char *devname,
 
 
             pthread_join(inst->thread, NULL);
+
+            ds_reader_t *reader = find_reader(inst->devname);
+            if (reader && reader->close)
+                reader->close(inst);
 
             close(inst->fd);
             close(inst->evtfd);

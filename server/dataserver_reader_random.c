@@ -91,9 +91,9 @@ static void *ds_random_read_task(void *args)
     return 0;
 }
 
-static int ds_random_set(int fd, const char *settings)
+static int ds_random_set(reader_inst_t *inst, const char *settings)
 {
-    (void)fd;
+    (void)inst;
 
     int ret = 0;
 

@@ -129,6 +129,10 @@ static void *ds_userdata_read_task(void *args)
 
         int vdec_id = vdec_ids;
 
+        /*drop the data not current vid*/
+        if (vdec_id != inst->priv)
+            continue;
+
         if (flush) {
             ret = ioctl(inst->fd, AMSTREAM_IOC_UD_FLUSH_USERDATA, &vdec_id);
             if (ret == -1) {
@@ -192,8 +196,34 @@ static void *ds_userdata_read_task(void *args)
     return 0;
 }
 
+static int ds_userdata_set(reader_inst_t *inst, const char *settings)
+{
+    (void)inst;
+
+    int ret = 0;
+
+    char *set = "src_para_userdata_vid";
+    int len = strlen(set);
+
+    if (!settings)
+        return ret;
+
+    if (strncmp(settings, set, len) == 0) {
+        int vid = 1;
+        if (sscanf(settings, "%*s %d", &vid) == 1) {
+            ds_inf("userdata vid set:%d", vid);
+            inst->priv = vid;
+        } else {
+            ds_err("userdata vid set fail");
+            ret = -1;
+        }
+    }
+    return ret;
+}
+
 static ds_reader_t userdata_reader = {
     .task = ds_userdata_read_task,
+    .set = ds_userdata_set,
 };
 
 static ds_reader_t* ds_userdata_reader_check(const char *devname)

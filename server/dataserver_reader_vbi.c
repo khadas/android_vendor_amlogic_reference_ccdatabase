@@ -100,7 +100,7 @@ static void *ds_vbi_read_task(void *args)
     return 0;
 }
 
-static int ds_vbi_set(int fd, const char *settings)
+static int ds_vbi_set(reader_inst_t *inst, const char *settings)
 {
     int ret = 0;
 
@@ -113,7 +113,7 @@ static int ds_vbi_set(int fd, const char *settings)
     if (strncmp(settings, set, len) == 0) {
         int type;
         if (sscanf(settings, "%*s %d", &type) == 1) {
-            if (ioctl(fd, VBI_IOC_SET_TYPE, &type) == 0) {
+            if (ioctl(inst->fd, VBI_IOC_SET_TYPE, &type) == 0) {
                 ds_inf("VBI_IOC_SET_TYPE %d", type);
             } else {
                 ds_err("VBI_IOC_SET_TYPE %d, error(%d:%s)",
