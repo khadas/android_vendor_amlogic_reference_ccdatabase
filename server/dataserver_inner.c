@@ -295,6 +295,8 @@ int ds_connection_stop(ds_connection_t *conn)
 /*cleanup in the end of conn session task*/
 int ds_connection_cleanup(ds_connection_t *conn)
 {
+    ds_inf("connection [%p] cleanup", conn);
+
     conn->active = 0;
 
     ds_reader_stop(conn->device, &ds_data_fn, conn);

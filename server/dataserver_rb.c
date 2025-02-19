@@ -55,7 +55,7 @@ int ds_rb_deinit(ds_rb_t *rb)
     }
 
     pthread_mutex_unlock(&rb->lock);
-    pthread_mutex_destroy(&rb->lock);
+    //pthread_mutex_destroy(&rb->lock);
     return 0;
 }
 
