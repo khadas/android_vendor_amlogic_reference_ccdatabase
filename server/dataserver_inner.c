@@ -232,6 +232,8 @@ ds_connection_t* ds_connection_create(void)
 
         INIT_LIST_HEAD(&conn->controls);
 
+        pthread_mutex_init(&conn->lock, NULL);
+
         return conn;
     }
     return NULL;
@@ -301,10 +303,12 @@ int ds_connection_cleanup(ds_connection_t *conn)
 
     ds_reader_stop(conn->device, &ds_data_fn, conn);
 
+    pthread_mutex_lock(&conn->lock);
     if (conn->buf) {
         free(conn->buf);
         conn->buf = 0;
     }
+    pthread_mutex_unlock(&conn->lock);
 
     ds_rb_deinit(&conn->rb);
 

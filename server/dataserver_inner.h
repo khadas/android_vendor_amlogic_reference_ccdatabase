@@ -54,6 +54,7 @@ struct ds_connection_s {
     /*ringbuffer*/
     ds_rb_t rb;
 
+    pthread_mutex_t   lock;
 };
 
 typedef struct ds_connection_s ds_connection_t;

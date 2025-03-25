@@ -50,7 +50,7 @@ int ds_rb_deinit(ds_rb_t *rb)
                 free(rbs);
             }
             pthread_mutex_unlock(&rb->queue_lock);
-            pthread_mutex_destroy(&rb->queue_lock);
+            //pthread_mutex_destroy(&rb->queue_lock);
         }
     }
 
