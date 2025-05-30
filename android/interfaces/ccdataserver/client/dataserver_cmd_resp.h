@@ -42,7 +42,7 @@ extern "C" {
 #define ds_cmd_reset_data                 "da_reset"
 
 /**
- * @brief Enable the ringbuffer and set it's size.
+ * @brief Enable the ringbuffer and set its size.
  * The parameter is the size of the ringbuffer.
  */
 #define ds_cmd_enable_ringbuffer          "rb_en %d"

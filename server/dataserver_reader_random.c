@@ -76,7 +76,7 @@ static void *ds_random_read_task(void *args)
 
         /*as /dev/random is a fake device,
          * slow down the data rate
-         * */
+         */
         usleep(100 * 1000);/*100ms*/
     }
 

@@ -26,7 +26,7 @@ typedef struct {
     int size;
 
     /**
-     * Contains the different types of message content, as defined bellow.
+     * Contains the different types of message content, as defined below.
      */
     uint8_t body[0];
 } ds_msg_head_t;
@@ -38,7 +38,7 @@ typedef struct {
     /**
      * The data size is specified by field "size" in ds_msg_head_t.
      * Details of different device data will be defined in "dataserver_data_xxx.h"
-     * */
+     */
     uint8_t data[0];
 } ds_msg_data_t;
 
@@ -49,7 +49,7 @@ typedef struct {
     /**
      * A NULL terminated string.
      * Detailed commands definition can be found in "dataserver_cmd_resp.h".
-     * */
+     */
     uint8_t cmd[0];
 } ds_msg_cntl_t;
 
