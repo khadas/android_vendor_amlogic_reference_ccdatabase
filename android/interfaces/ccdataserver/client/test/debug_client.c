@@ -347,10 +347,23 @@ static void sig_handler(int signo)
 #include <netinet/in.h>
 #include <arpa/inet.h>
 
+#ifndef CCDATACLIENT_HIDL
+/*
+  AIDL requests both sides of binder start the thread pool
+*/
+#include <android/binder_process.h>
+#endif
+
 int main(int argc, char *argv[])
 {
     struct in_addr addr;
     uint32_t port;
+
+#ifndef CCDATACLIENT_HIDL
+    ds_inf("start thread pool.");
+    ABinderProcess_setThreadPoolMaxThreadCount(2);
+    ABinderProcess_startThreadPool();
+#endif
 
     if (argc > 1) {
         if (inet_aton(argv[1], &addr) != 0

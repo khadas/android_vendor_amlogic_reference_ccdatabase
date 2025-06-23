@@ -1,0 +1,2 @@
+binder_call(dtvkitserver, ccdataserver)
+allow dtvkitserver ccdataserver_service:service_manager { find };

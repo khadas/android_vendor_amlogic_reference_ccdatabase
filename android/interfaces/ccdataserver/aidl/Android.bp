@@ -1,0 +1,38 @@
+package {
+    default_applicable_licenses: ["vendor_amlogic_ccdatabase_license"],
+}
+
+aidl_interface {
+    name: "vendor.amlogic.hardware.ccdataserver",
+    vendor_available: true,
+    compile_multilib: "both",
+    owner: "vendor.amlogic.hardware.ccdataserver",
+    srcs: ["vendor/amlogic/hardware/ccdataserver/*.aidl"],
+    stability: "vintf",
+    imports: [
+        "android.hardware.common-V2",
+        "android.hardware.common.fmq-V1",
+    ],
+    backend: {
+        cpp: {
+            enabled: false,
+        },
+        java: {
+            enabled: false,
+        },
+        ndk: {
+            enabled: true,
+        },
+    },
+    frozen: true,
+    versions_with_info: [
+        {
+            version: "1",
+            imports: [
+                "android.hardware.common-V2",
+                "android.hardware.common.fmq-V1",
+            ],
+        },
+    ],
+
+}

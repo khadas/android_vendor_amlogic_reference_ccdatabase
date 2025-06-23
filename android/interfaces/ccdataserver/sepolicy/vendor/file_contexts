@@ -1,0 +1,5 @@
+#ccdataserver
+/vendor/bin/hw/ccdataserver                                                          u:object_r:ccdataserver_exec:s0
+/vendor/lib(64)?/vendor\.amlogic\.hardware\.ccdataserver-V[0-9]-ndk\.so              u:object_r:vendor_app_file:s0
+/vendor/lib(64)?/hw/vendor\.amlogic\.hardware\.ccdataserver-impl\.so                 u:object_r:vendor_app_file:s0
+/vendor/lib(64)?/libccdataserver_client\.so                                          u:object_r:vendor_app_file:s0

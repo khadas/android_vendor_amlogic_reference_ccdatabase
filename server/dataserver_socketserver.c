@@ -233,7 +233,7 @@ static void *server_task(void *args)
             conn->read = do_read;
             conn->write = do_write;
 
-            ret = ds_connection_start(server, conn, (void *)connfd);
+            ret = ds_connection_start(server, conn, (void *)(long)connfd);
             if (ret != 0) {
                 ds_err("connection fd[%d], session start fail", connfd);
             }
@@ -320,7 +320,7 @@ int socket_server_start_unix(const char *socket_path)
     server.deinit = deinit_server;
     server.stop = stop_server;
 
-    int ret = ds_server_start(&server, (void*)fd, (void*)evt_fd, server_task);
+    int ret = ds_server_start(&server, (void*)(long)fd, (void*)(long)evt_fd, server_task);
 
     if (ret != 0) {
         close(evt_fd);

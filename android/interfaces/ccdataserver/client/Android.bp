@@ -1,21 +1,81 @@
+// Copyright (c) 2025 Amlogic, Inc. All rights reserved.
+//
+// This source code is subject to the terms and conditions defined in the
+// file 'LICENSE' which is part of this source code package.
+//
+// Description: makefile
+
 
 package {
     default_applicable_licenses: ["vendor_amlogic_ccdatabase_license"],
 }
 
+bootstrap_go_package {
+    name: "soong-ccdataclient",
+    pkgPath: "android/soong/ccdataclient",
+    deps: [
+        "blueprint",
+        "blueprint-pathtools",
+        "soong",
+        "soong-android",
+        "soong-cc",
+        "soong-genrule",
+    ],
+    srcs: [
+        "client.go",
+    ],
+    pluginFor: ["soong_build"],
+}
+
+ccdataclient_src_go_defaults {
+    name: "ccdataclient_src_go_defaults",
+}
+
+ccdataclient_go_defaults {
+    name: "ccdataclient_go_defaults",
+}
+
+cc_defaults {
+    name: "libccdataserver_client_defaults",
+    defaults: ["ccdataclient_go_defaults"],
+    arch: {
+      x86: {enabled: false,},
+      x86_64: {enabled: false,},
+    },
+    vendor: true,
+    cflags: [
+        "-DDS_SUPPORT_IP",
+        "-DDS_SUPPORT_SOCKET",
+        "-DBUILD_FOR_ANDROID"
+    ],
+    shared_libs: [
+        "libbase",
+        "libcutils",
+        "libutils",
+        "liblog",
+    ],
+    static_libs: [
+        "libfmq",
+        "android.hardware.common.fmq-V1-ndk",
+    ],
+}
+
+
 cc_library_static {
     name: "libccdataserver_client_static",
-    defaults: ["libccdataserver_client_defaults"],
-    srcs: [
-        "hidl_client.cpp",
-        "dataserver_client.cpp",
+    defaults: [
+        "libccdataserver_client_defaults",
+        "ccdataclient_src_go_defaults",
     ],
+    srcs: ["dataserver_client.cpp"],
     export_include_dirs: ["."],
 }
 
 cc_library_shared {
     name: "libccdataserver_client",
-    defaults: ["libccdataserver_client_defaults"],
+    defaults: [
+        "libccdataserver_client_defaults",
+    ],
     whole_static_libs: ["libccdataserver_client_static"],
     export_include_dirs: ["."],
 }

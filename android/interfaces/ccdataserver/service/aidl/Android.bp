@@ -1,0 +1,26 @@
+
+package {
+    default_applicable_licenses: ["vendor_amlogic_ccdatabase_license"],
+}
+
+cc_library_shared {
+    name: "vendor.amlogic.hardware.ccdataserver-impl",
+    relative_install_path: "hw",
+    proprietary: true,
+    srcs: [
+        "CCDataService.cpp",
+        "CCDataServer.cpp",
+    ],
+    shared_libs: [
+        "libfmq",
+        "liblog",
+        "libutils",
+        "libcutils",
+        "libbinder_ndk",
+        "vendor.amlogic.hardware.ccdataserver-V1-ndk",
+    ],
+    whole_static_libs: [
+        "libccdataserver_static",
+    ],
+    export_include_dirs: ["."],
+}

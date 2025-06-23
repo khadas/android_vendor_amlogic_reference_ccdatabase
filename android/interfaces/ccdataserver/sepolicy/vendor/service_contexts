@@ -1,0 +1,2 @@
+ccdataserver                                                 u:object_r:ccdataserver_service:s0
+vendor.amlogic.hardware.ccdataserver.ICCDataServer/default   u:object_r:ccdataserver_service:s0

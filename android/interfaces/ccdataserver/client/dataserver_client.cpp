@@ -11,7 +11,11 @@
 #include "dataserver_message.h"
 #include "dataserver_client.h"
 
-#include "hidl_client.h"
+#ifdef CCDATACLIENT_HIDL
+#include "hidl/client.h"
+#else
+#include "aidl/client.h"
+#endif
 
 
 #include "log/log.h"
@@ -28,7 +32,7 @@ struct ds_connection_s {
     int (*fn_disconnect)(struct ds_connection_s*);
 
     int fd;//for ipserver
-    sp<CCDSClient> client;//for hidlserver
+    std::shared_ptr<CCDSClient> client;//for h(a)idlserver
 };
 
 typedef struct ds_connection_s ds_connection_t;
@@ -39,7 +43,7 @@ typedef struct ds_connection_s ds_connection_t;
  * -2:timeout,
  * -3:need re-connect
  */
-static int hidl_read_message(ds_connection_t *conn, void *buf, size_t size, int timeout_ms)
+static int idl_read_message(ds_connection_t *conn, void *buf, size_t size, int timeout_ms)
 {
     if (!size)
         return 0;
@@ -68,7 +72,7 @@ static int hidl_read_message(ds_connection_t *conn, void *buf, size_t size, int 
  * -2:timeout,
  * -3:need re-connect
  */
-static int hidl_write_message(ds_connection_t *conn, void *buf, size_t size)
+static int idl_write_message(ds_connection_t *conn, void *buf, size_t size)
 {
     if (size == 0)
         return 0;
@@ -81,7 +85,7 @@ static int hidl_write_message(ds_connection_t *conn, void *buf, size_t size)
     return ret;
 }
 
-static int hidl_disconnect(ds_connection_t *conn)
+static int idl_disconnect(ds_connection_t *conn)
 {
     if (conn->client)
         conn->client = nullptr;
@@ -100,11 +104,11 @@ ds_conn_t* dataserver_connect(void)
     }
 
     conn->magic = DS_CONN_MAGIC;
-    conn->client = new CCDSClient();
+    conn->client = std::make_shared<CCDSClient>();
 
-    conn->fn_read_msg = hidl_read_message;
-    conn->fn_write_msg = hidl_write_message;
-    conn->fn_disconnect = hidl_disconnect;
+    conn->fn_read_msg = idl_read_message;
+    conn->fn_write_msg = idl_write_message;
+    conn->fn_disconnect = idl_disconnect;
 
     return (ds_conn_t *)conn;
 }

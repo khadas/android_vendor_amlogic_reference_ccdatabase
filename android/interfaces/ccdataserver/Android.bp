@@ -4,101 +4,14 @@ package {
 }
 
 subdir = [
-    "1.0",
+    "hidl/1.0",
     "service",
     "client"
 ]
 
+
 hidl_package_root {
-    name: "vendor.amlogic.hardware.ccdataserver",
-    path: "vendor/amlogic/reference/ccdatabase/android/interfaces/ccdataserver",
-}
-
-
-cc_defaults {
-    name: "ccdataserver_defaults",
-    defaults: ["hidl_defaults"],
-    arch: {
-      x86: {enabled: false,},
-      x86_64: {enabled: false,},
-    },
-    relative_install_path: "hw",
-    vendor: true,
-    cflags: [
-        "-Wall",
-        // enable asan related cflags begin
-        "-O0",
-        "-Wno-error",
-        // "-fno-omit-frame-pointer", // ASAN flag
-        // "-Wno-frame-larger-than=", // ASAN flag
-        // enable asan related cflags end
-        "-Wno-unused-function",
-        "-Werror=format-security",
-        "-Werror=array-bounds",
-        "-Wno-error=implicit-function-declaration",
-        "-Wno-unused-variable",
-        "-Wno-unused-parameter",
-
-        "-DDS_SUPPORT_IP",
-        "-DDS_SUPPORT_SOCKET",
-        "-DBUILD_FOR_ANDROID",
-    ],
-/*
-    // ASAN
-    clang: true, //ASAN related property
-    sanitize: { //ASAN option
-      address: true,
-      integer_overflow: true,
-
-      misc_undefined: [
-         "alignment",
-         "bounds",
-         "null",
-         "unreachable",
-         "unsigned-integer-overflow",
-         "signed-integer-overflow",
-         "integer",
-      ],
-
-      diag: {
-         undefined : true
-      },
-    },
-*/
-    shared_libs: [
-        "libhardware",
-        "libhidlbase",
-        "libhidltransport",
-        "libutils",
-        "liblog",
-        "libfmq",
-    ],
-}
-
-cc_defaults {
-    name: "libccdataserver_client_defaults",
-    arch: {
-      x86: {enabled: false,},
-      x86_64: {enabled: false,},
-    },
-    vendor: true,
-    cflags: [
-        "-DDS_SUPPORT_IP",
-        "-DDS_SUPPORT_SOCKET",
-        "-DBUILD_FOR_ANDROID"
-    ],
-    shared_libs: [
-        "libbase",
-        "libcutils",
-        "libhidlbase",
-        "libutils",
-        "liblog",
-        //"libfmq",
-        "vendor.amlogic.hardware.ccdataserver@1.0",
-    ],
-    static_libs: [
-        "libfmq",
-        "android.hardware.common.fmq-V1-ndk",
-    ],
+    name: "vendor.amlogic.hardware.ccdataserver_hidl",
+    path: "vendor/amlogic/reference/ccdatabase/android/interfaces/ccdataserver/hidl",
 }
 
