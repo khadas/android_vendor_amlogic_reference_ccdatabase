@@ -41,7 +41,7 @@ func ccdataclient_src_go_DefaultsFactory() (android.Module) {
             p.Srcs = append(p.Srcs, "aidl/client.cpp")
             p.Local_include_dirs = append(p.Local_include_dirs, "./aidl")
         } else {
-            fmt.Printf("Build ccdataserver(hidl) for sdkVersion:%d\n", IntPlatformVndkVersion)
+            fmt.Printf("Build ccdataclient(hidl) for sdkVersion:%d\n", IntPlatformVndkVersion)
             p.Srcs = append(p.Srcs, "hidl/client.cpp")
             p.Local_include_dirs = append(p.Local_include_dirs, "./hidl")
             p.Cflags = append(p.Cflags, "-DCCDATACLIENT_HIDL")

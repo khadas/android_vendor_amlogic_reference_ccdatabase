@@ -5,7 +5,7 @@ package {
 aidl_interface {
     name: "vendor.amlogic.hardware.ccdataserver",
     vendor_available: true,
-    compile_multilib: "both",
+    //compile_multilib: "both",
     owner: "vendor.amlogic.hardware.ccdataserver",
     srcs: ["vendor/amlogic/hardware/ccdataserver/*.aidl"],
     stability: "vintf",
