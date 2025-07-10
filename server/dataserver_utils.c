@@ -46,4 +46,28 @@ int d2s(char *s, int ls, uint8_t *buf, size_t size)
     return 0;
 }
 
+int ds_get_timespec_timeout(int timeout_ms, struct timespec *ts)
+{
+  struct timespec ots;
+  int left, diff;
+
+  clock_gettime(CLOCK_MONOTONIC, &ots);
+
+  ts->tv_sec  = ots.tv_sec + timeout_ms / 1000;
+  ts->tv_nsec = ots.tv_nsec;
+
+  left = timeout_ms % 1000;
+  left *= 1000000;
+  diff = 1000000000 - ots.tv_nsec;
+
+  if (diff <= left) {
+    ts->tv_sec++;
+    ts->tv_nsec = left-diff;
+  } else {
+    ts->tv_nsec += left;
+  }
+
+  return 0;
+}
+
 

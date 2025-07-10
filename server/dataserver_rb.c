@@ -2,6 +2,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "dataserver_utils.h"
 #include "dataserver_rb.h"
 
 typedef struct {
@@ -10,21 +11,45 @@ typedef struct {
     size_t bs;
 } ds_rb_bs_t;
 
+static int _ds_rb_init(ds_rb_t *rb)
+{
+    if (!rb->initialized) {
+        {
+            pthread_condattr_t cattr;
+            pthread_condattr_init(&cattr);
+            pthread_condattr_setclock(&cattr, CLOCK_MONOTONIC);
+            pthread_cond_init(&rb->cond, &cattr);
+            pthread_condattr_destroy(&cattr);
+        }
+        pthread_mutex_init(&rb->lock, NULL);
+
+        pthread_mutex_lock(&rb->lock);
+        rb->initialized = 1;
+        rb->flag = 0;
+        pthread_mutex_unlock(&rb->lock);
+    }
+    return 0;
+}
 
 int ds_rb_init(ds_rb_t *rb, size_t size)
 {
+    _ds_rb_init(rb);
+
+    pthread_mutex_lock(&rb->lock);
+
     rb->pread = rb->pwrite = 0;
     rb->data = (uint8_t*)malloc(size);
-    if (!rb->data)
+    if (!rb->data) {
+        pthread_mutex_unlock(&rb->lock);
         return -1;
+    }
+
     rb->size = size;
-    rb->flag = 0;
-
-    pthread_cond_init(&rb->cond, NULL);
-    pthread_mutex_init(&rb->lock, NULL);
-
     INIT_LIST_HEAD(&rb->queue);
     pthread_mutex_init(&rb->queue_lock, NULL);
+
+    pthread_mutex_unlock(&rb->lock);
+
     return 0;
 }
 
@@ -40,7 +65,7 @@ int ds_rb_deinit(ds_rb_t *rb)
         rb->pread = rb->pwrite = 0;
         rb->size = 0;
         rb->flag = 0;
-        pthread_cond_destroy(&rb->cond);
+        //pthread_cond_destroy(&rb->cond);
 
         {
             ds_rb_bs_t *rbs, *tmp;
@@ -142,8 +167,8 @@ ssize_t ds_rb_write(ds_rb_t *rb, const uint8_t *buf, size_t len)
 
     rb->pwrite = (rb->pwrite + todo) % rb->size;
 
-    if (len > 0)
-        pthread_cond_signal(&rb->cond);
+    //if (len > 0)
+    //    pthread_cond_signal(&rb->cond);
 
     pthread_mutex_unlock(&rb->lock);
     return len;
@@ -151,8 +176,10 @@ ssize_t ds_rb_write(ds_rb_t *rb, const uint8_t *buf, size_t len)
 
 int ds_rb_set_flag(ds_rb_t *rb, int flag)
 {
+    _ds_rb_init(rb);
     pthread_mutex_lock(&rb->lock);
     rb->flag |= flag;
+    pthread_cond_signal(&rb->cond);
     pthread_mutex_unlock(&rb->lock);
     return 0;
 }
@@ -160,8 +187,17 @@ int ds_rb_set_flag(ds_rb_t *rb, int flag)
 int ds_rb_get_flag(ds_rb_t *rb)
 {
     int flag;
+    struct timespec ts;
+
+    _ds_rb_init(rb);
+
     pthread_mutex_lock(&rb->lock);
+
+    ds_get_timespec_timeout(10, &ts);
+    pthread_cond_timedwait(&rb->cond, &rb->lock, &ts);
+
     flag = rb->flag;
+
     pthread_mutex_unlock(&rb->lock);
     return flag;
 }

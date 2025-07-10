@@ -1,4 +1,12 @@
-// FIXME: your file license if you have one
+/*
+* Copyright (c) 2025 Amlogic, Inc. All rights reserved.
+*
+* This source code is subject to the terms and conditions defined in the
+* file 'LICENSE' which is part of this source code package.
+*
+* Description:
+*/
+
 #define LOG_TAG "CCDSS"
 #include "log/log.h"
 #define LogI(_fmt, ...) ALOGI(_fmt, ##__VA_ARGS__)
@@ -26,11 +34,11 @@ static void *read_task(void *args);
 static void *write_task(void *args);
 
 static int start_connection(ds_connection_t *conn) {
-    CCDataConnection *connection =
-        static_cast<CCDataConnection *>(conn->priv);
-    int ret = pthread_create(&connection->mConn->thread, NULL, read_task, conn);
+    /*CCDataConnection *connection =
+        static_cast<CCDataConnection *>(conn->priv);*/
+    int ret = pthread_create(&conn->rd_thread, NULL, read_task, conn);
     if (ret == 0) {
-        ret = pthread_create(&connection->thread2, NULL, write_task, conn);
+        ret = pthread_create(&conn->wr_thread, NULL, write_task, conn);
         if (ret == 0) {
             ALOGI("start ds connection ok");
             return 0;
@@ -47,9 +55,12 @@ static void stop_connection(ds_connection_t *conn) {
     ALOGI("ds connection closing... conn[%p], Conn[%p], dev[%s] cli[%s]",
             conn, connection, conn->device, conn->client);
 
-    connection->mConn->active = 0;
-    pthread_join(connection->mConn->thread, NULL);
-    pthread_join(connection->thread2, NULL);
+    conn->active = 0;
+
+    ds_rb_set_flag(&conn->rb, DS_RB_FLAG_EXIT);
+
+    pthread_join(conn->wr_thread, NULL);
+    pthread_join(conn->rd_thread, NULL);
 
     ALOGI("ds connection closed conn[%p], Conn[%p], dev[%s] cli[%s]",
             conn, connection, conn->device, conn->client);

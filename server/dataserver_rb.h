@@ -23,7 +23,7 @@ typedef struct
     #define DS_RB_FLAG_READY    0x1
     #define DS_RB_FLAG_BLOCK    0x10
     #define DS_RB_FLAG_OVERFLOW 0x100
-
+    #define DS_RB_FLAG_EXIT     0x1000
 
     pthread_cond_t    cond;
     pthread_mutex_t   lock;
@@ -31,6 +31,8 @@ typedef struct
     /*block queue*/
     struct list_head queue;
     pthread_mutex_t   queue_lock;
+
+    int              initialized;
 } ds_rb_t;
 
 #define DS_RB_IS_READY(_rb) ((_rb)->data)

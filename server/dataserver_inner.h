@@ -29,7 +29,8 @@ struct ds_connection_s {
     struct list_head controls;
     void (*dbg_free)(void *);
 
-    pthread_t thread;
+    pthread_t wr_thread;
+    pthread_t rd_thread;
     int active;
 
     #define MAX_NAME_SIZE 255

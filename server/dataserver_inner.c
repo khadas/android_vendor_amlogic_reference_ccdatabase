@@ -139,18 +139,17 @@ int ds_connection_manage_data_out(ds_connection_t *conn)
     #define DS_CONN_BUF_MAX_SIZE (1024 * 5 + 128)
 
     int flag = ds_rb_get_flag(&conn->rb);
-    int ready = flag & DS_RB_FLAG_READY;
 
-    if (!ready)
+    if (flag & DS_RB_FLAG_EXIT)
+        return 0;
+
+    if (!(flag & DS_RB_FLAG_READY))
         return -1;
 
-    int overflow = flag & DS_RB_FLAG_OVERFLOW;
-    int block = flag & DS_RB_FLAG_BLOCK;
-
-    if (!overflow) {
+    if (!(flag & DS_RB_FLAG_OVERFLOW)) {
         size_t size = 0;
 
-        if (block) {/*block mode*/
+        if (flag & DS_RB_FLAG_BLOCK) {/*block mode*/
             size_t bs = 0;
             int ret = ds_rb_dequeue_block(&conn->rb, &bs);
             if (ret == 0 && bs > 0) {

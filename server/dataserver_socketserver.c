@@ -65,48 +65,31 @@ static int do_write(ds_connection_t *conn, void *buf, size_t count)
     return sent;
 }
 
-static void *connection_task(void *args)
+static void *connection_read_task(void *args)
 {
     ds_connection_t *conn = (ds_connection_t *)args;
 
     {
         char name[32];
-        snprintf(name, 32, "DAConn-%d", conn->fd);
+        snprintf(name, 32, "DAConnR-%d", conn->fd);
         prctl(PR_SET_NAME, name);
     }
 
-#ifdef BUILD_FOR_ANDROID
-    {
-        int val = 1;
-        errno = 0;
-        if (setsockopt(conn->fd, SOL_SOCKET, SO_KEEPALIVE, &val, sizeof(val))) {
-            ds_err("setsockopt SO_KEEPALIVE failed. err(%d/%s)", errno, strerror(errno));
-        }
-        int keepidle = 20;
-        int keepinterval = 3;
-        setsockopt(conn->fd, SOL_TCP, TCP_KEEPIDLE, &keepidle, sizeof(keepidle));
-        setsockopt(conn->fd, SOL_TCP, TCP_KEEPINTVL, &keepinterval, sizeof(keepinterval));
-
-    }
-#endif
-
-    ds_inf("connection fd[%d] session started", conn->fd);
+    ds_inf("connection fd[%d] session(read) started", conn->fd);
 
     int n;
 
     while (conn->active) {
-        fd_set rfds, wfds;
+        fd_set rfds;
         struct timeval timeout = {1, 0};
         int maxfd;
         int ret;
 
         FD_ZERO(&rfds);
         FD_SET(conn->fd, &rfds);
-        FD_ZERO(&wfds);
-        FD_SET(conn->fd, &wfds);
         maxfd = conn->fd + 1;
 
-        ret = select(maxfd, &rfds, &wfds, NULL, &timeout);
+        ret = select(maxfd, &rfds, NULL, NULL, &timeout);
         if (ret < 0) /*error*/
             break;
         else if (ret == 0) /*timeout*/
@@ -123,6 +106,49 @@ static void *connection_task(void *args)
             if (ret == -1)
                 continue;
         }
+    }
+
+end:
+    /*cleanup the connection, [connection death state]*/
+    ds_connection_cleanup(conn);
+
+    ds_inf("connection to [%s] fd[%d] session(read) finished", conn->client, conn->fd);
+
+    return NULL;
+}
+
+static void *connection_write_task(void *args)
+{
+    ds_connection_t *conn = (ds_connection_t *)args;
+
+    {
+        char name[32];
+        snprintf(name, 32, "DAConnW-%d", conn->fd);
+        prctl(PR_SET_NAME, name);
+    }
+
+    ds_inf("connection fd[%d] session(write) started", conn->fd);
+
+    int n;
+
+    while (conn->active) {
+        fd_set wfds;
+        struct timeval timeout = {1, 0};
+        int maxfd;
+        int ret;
+
+        FD_ZERO(&wfds);
+        FD_SET(conn->fd, &wfds);
+        maxfd = conn->fd + 1;
+
+        ret = select(maxfd, NULL, &wfds, NULL, &timeout);
+        if (ret < 0) /*error*/
+            break;
+        else if (ret == 0) /*timeout*/
+            continue;
+
+        if (!conn->active)
+            break;
 
         if (FD_ISSET(conn->fd, &wfds)) {//data_out proc
 
@@ -131,14 +157,14 @@ static void *connection_task(void *args)
                 break;
             if (ret == -1)
                 continue;
-
         }
     }
 
 end:
+    /*cleanup the connection, [connection death state]*/
     ds_connection_cleanup(conn);
 
-    ds_inf("connection to [%s] fd[%d] session finished", conn->client, conn->fd);
+    ds_inf("connection to [%s] fd[%d] session(write) finished", conn->client, conn->fd);
 
     return NULL;
 }
@@ -156,7 +182,26 @@ static void deinit_connection(ds_connection_t *conn)
 
 static int start_connection(ds_connection_t *conn)
 {
-    return pthread_create(&conn->thread, NULL, connection_task, conn);
+#ifdef BUILD_FOR_ANDROID
+    {
+        int val = 1;
+        errno = 0;
+        if (setsockopt(conn->fd, SOL_SOCKET, SO_KEEPALIVE, &val, sizeof(val))) {
+            ds_err("setsockopt SO_KEEPALIVE failed. err(%d/%s)", errno, strerror(errno));
+        }
+        int keepidle = 20;
+        int keepinterval = 3;
+        setsockopt(conn->fd, SOL_TCP, TCP_KEEPIDLE, &keepidle, sizeof(keepidle));
+        setsockopt(conn->fd, SOL_TCP, TCP_KEEPINTVL, &keepinterval, sizeof(keepinterval));
+
+    }
+#endif
+
+    int ret = pthread_create(&conn->wr_thread, NULL, connection_write_task, conn);
+    if (ret == 0)
+        ret = pthread_create(&conn->rd_thread, NULL, connection_read_task, conn);
+
+    return ret;
 }
 
 static void stop_connection(ds_connection_t *conn)
@@ -168,8 +213,10 @@ static void stop_connection(ds_connection_t *conn)
 
     //todo: fixme
     //close(conn->fd);
+    ds_rb_set_flag(&conn->rb, DS_RB_FLAG_EXIT);
 
-    pthread_join(conn->thread, NULL);
+    pthread_join(conn->wr_thread, NULL);
+    pthread_join(conn->rd_thread, NULL);
 
     ds_inf("connection closed, fd[%d] dev[%s] cli[%s]",
             conn->fd, conn->device, conn->client);

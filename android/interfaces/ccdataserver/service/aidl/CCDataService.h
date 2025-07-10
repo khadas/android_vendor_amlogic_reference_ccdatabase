@@ -37,7 +37,6 @@ struct CCDataConnection {
         std::mutex mReadLock;
 
         ds_connection_t *mConn;
-        pthread_t thread2;
 
     private:
 
