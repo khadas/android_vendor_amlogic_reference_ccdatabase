@@ -242,8 +242,9 @@ int CCDSClient::WriteMessage(void *buf, size_t size)
     if (mDataWriteMQ->write(static_cast<uint8_t*>(buf), size) != true)
         return -3;
 
+    uint32_t s = size;
     if (mStatusWriteMQ && mStatusWriteMQ->isValid()) {
-        if (mStatusWriteMQ->write(&size, 1) != true)
+        if (mStatusWriteMQ->write(&s, 1) != true)
             return -3;
     }
     return size;
