@@ -10,7 +10,6 @@ get_prop(ccdataserver, hwservicemanager_prop)
 get_prop(ccdataserver, vendor_platform_prop)
 get_prop(ccdataserver, vendor_media_prop);
 
-allow ccdataserver dvb_device:chr_file rw_file_perms;
 allow ccdataserver video_device:chr_file rw_file_perms;
 allow ccdataserver sysfs_video:file rw_file_perms;
 allow ccdataserver sysfs_video:dir search;
