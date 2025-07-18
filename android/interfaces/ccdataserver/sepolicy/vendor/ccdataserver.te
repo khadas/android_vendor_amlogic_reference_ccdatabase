@@ -18,3 +18,6 @@ binder_call(ccdataserver, system_app)
 binder_call(ccdataserver, platform_app)
 
 binder_call(ccdataserver, subtitleserver)
+
+# allow bugreport and crash dump
+dump_vendor_service(ccdataserver)
