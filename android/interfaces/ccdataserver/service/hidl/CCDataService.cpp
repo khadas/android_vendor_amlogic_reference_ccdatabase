@@ -138,7 +138,10 @@ CCDataConnection::CCDataConnection() {
         conn->stop = stop_connection;
         conn->read = do_read;
         conn->write = do_write;
-
+        /*
+         * freed in removeConnection() -> ds_connection_stop()
+         */
+        /* coverity[ctor_dtor_leak] */
         mConn = conn;
     } else {
         mConn = nullptr;

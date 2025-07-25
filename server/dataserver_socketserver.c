@@ -343,7 +343,7 @@ int socket_server_start_unix(const char *socket_path)
     int size;
     memset(&s_un, 0, sizeof(s_un));
     s_un.sun_family = AF_UNIX;
-    strcpy(s_un.sun_path, socket_path);
+    strncpy(s_un.sun_path, socket_path, sizeof(s_un.sun_path) - 1);
     size = offsetof(struct sockaddr_un, sun_path) + strlen(s_un.sun_path);
     unlink(socket_path);
 

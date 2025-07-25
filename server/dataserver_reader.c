@@ -35,6 +35,10 @@ static ds_reader_t* find_reader(const char *devname)
     ds_reader_checker_t *checker;
 
     for (checker = DS_READ_TASKS_CHECKER_START;
+            /*
+             * no "corrupt or misinterpret".
+             */
+            /* coverity[ptr_arith] */
             checker < DS_READ_TASKS_CHECKER_STOP; checker++) {
         if ((reader = (*checker)(devname)))
             break;

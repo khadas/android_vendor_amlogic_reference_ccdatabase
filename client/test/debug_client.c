@@ -172,6 +172,7 @@ static int send_cntl_load(ds_conn_t *server, const char *cmd)
     off_t size = lseek(fd, 0, SEEK_END);
     if (size < 0) {
         ds_err("incorrect plug size");
+        close(fd);
         return -1;
     }
 

@@ -358,7 +358,7 @@ ds_conn_t* dataserver_connect_socket(void)
 
     memset(&s_un, 0, sizeof(s_un));
     s_un.sun_family = AF_UNIX;
-    strcpy(s_un.sun_path, server_path);
+    strncpy(s_un.sun_path, server_path, sizeof(s_un.sun_path) - 1);
     len = offsetof(struct sockaddr_un, sun_path) + strlen(s_un.sun_path);
 
     uint32_t start = ds_time_now();
