@@ -94,7 +94,7 @@ cc_binary {
         "ccdataserver_go_defaults",
     ],
     init_rc: ["ccdataserver.rc"],
-    static_libs: ["libccdataserver_static"],
+    //static_libs: ["libccdataserver_static"],
     shared_libs: [],
 }
 

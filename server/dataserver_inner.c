@@ -138,7 +138,7 @@ int ds_connection_manage_data_out(ds_connection_t *conn)
 {
     #define DS_CONN_BUF_MAX_SIZE (1024 * 5 + 128)
 
-    int flag = ds_rb_get_flag(&conn->rb);
+    int flag = ds_rb_get_flag_timeout(&conn->rb, 10/*timeout:10ms*/);
 
     if (flag & DS_RB_FLAG_EXIT)
         return 0;

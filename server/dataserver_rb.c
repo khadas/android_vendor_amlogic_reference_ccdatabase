@@ -184,7 +184,7 @@ int ds_rb_set_flag(ds_rb_t *rb, int flag)
     return 0;
 }
 
-int ds_rb_get_flag(ds_rb_t *rb)
+int ds_rb_get_flag_timeout(ds_rb_t *rb, int timeout_ms)
 {
     int flag;
     struct timespec ts;
@@ -193,8 +193,10 @@ int ds_rb_get_flag(ds_rb_t *rb)
 
     pthread_mutex_lock(&rb->lock);
 
-    ds_get_timespec_timeout(10, &ts);
-    pthread_cond_timedwait(&rb->cond, &rb->lock, &ts);
+    if (timeout_ms) {
+        ds_get_timespec_timeout(10, &ts);
+        pthread_cond_timedwait(&rb->cond, &rb->lock, &ts);
+    }
 
     flag = rb->flag;
 

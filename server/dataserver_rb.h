@@ -54,7 +54,8 @@ ssize_t ds_rb_write(ds_rb_t *rb, const uint8_t *buf, size_t len);
 /*permanently add the flag*/
 int ds_rb_set_flag(ds_rb_t *rb, int flag);
 
-int ds_rb_get_flag(ds_rb_t *rb);
+int ds_rb_get_flag_timeout(ds_rb_t *rb, int timeout_ms);
+#define ds_rb_get_flag(_rb) ds_rb_get_flag_timeout((_rb), 0)
 
 /*
     block data helper
