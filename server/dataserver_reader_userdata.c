@@ -77,7 +77,8 @@ struct userdata_meta_info_t {
     /* how many records left in queue waiting to be read*/
     uint32_t records_in_que;
     unsigned long long priv_data;
-    uint32_t padding_data[4];
+    uint64_t vpts_64; /*valid only if version == 2*/
+    uint32_t padding_data[2];
 };
 
 struct userdata_param_t {
