@@ -222,6 +222,15 @@ int ds_connection_manage_data_out(ds_connection_t *conn)
     return 0;
 }
 
+static void _ds_conn_lock(void *g, int lock)
+{
+    ds_connection_t *conn = (ds_connection_t *)g;
+    if (lock)
+        pthread_mutex_lock(&conn->lock);
+    else
+        pthread_mutex_unlock(&conn->lock);
+}
+
 ds_connection_t* ds_connection_create(void)
 {
     ds_connection_t *conn =
@@ -232,6 +241,8 @@ ds_connection_t* ds_connection_create(void)
         INIT_LIST_HEAD(&conn->controls);
 
         pthread_mutex_init(&conn->lock, NULL);
+
+        ds_rb_init_lock(&conn->rb, _ds_conn_lock, conn);
 
         return conn;
     }

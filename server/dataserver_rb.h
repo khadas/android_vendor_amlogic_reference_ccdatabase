@@ -12,6 +12,8 @@
 extern "C" {
 #endif
 
+typedef void (*ds_rb_lock_ptr_t)(void *, int);
+
 typedef struct
 {
     uint8_t           *data;
@@ -33,9 +35,14 @@ typedef struct
     pthread_mutex_t   queue_lock;
 
     int              initialized;
+
+    ds_rb_lock_ptr_t lock_g_ptr;
+    void *g;
 } ds_rb_t;
 
 #define DS_RB_IS_READY(_rb) ((_rb)->data)
+
+int ds_rb_init_lock(ds_rb_t *rb, ds_rb_lock_ptr_t lock_g_ptr, void *g);
 
 int ds_rb_init(ds_rb_t *rb, size_t size);
 

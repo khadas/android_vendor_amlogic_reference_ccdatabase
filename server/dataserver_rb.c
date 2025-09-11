@@ -13,6 +13,9 @@ typedef struct {
 
 static int _ds_rb_init(ds_rb_t *rb)
 {
+    if (rb->lock_g_ptr)
+        rb->lock_g_ptr(rb->g, 1);
+
     if (!rb->initialized) {
         {
             pthread_condattr_t cattr;
@@ -28,6 +31,10 @@ static int _ds_rb_init(ds_rb_t *rb)
         rb->flag = 0;
         pthread_mutex_unlock(&rb->lock);
     }
+
+    if (rb->lock_g_ptr)
+        rb->lock_g_ptr(rb->g, 0);
+
     return 0;
 }
 
@@ -234,4 +241,11 @@ int ds_rb_dequeue_block(ds_rb_t *rb, size_t *bs)
     }
     pthread_mutex_unlock(&rb->queue_lock);
     return ret;
+}
+
+int ds_rb_init_lock(ds_rb_t *rb, ds_rb_lock_ptr_t lock_g_ptr, void *g)
+{
+    rb->lock_g_ptr = lock_g_ptr;
+    rb->g = g;
+    return 0;
 }
