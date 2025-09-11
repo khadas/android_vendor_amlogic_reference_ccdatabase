@@ -275,10 +275,10 @@ static void *write_task(void *args)
 
     while (write_active) {
         ds_inf("%s", usage_msg);
-
+retry:
         cmd = fgets(buf, sizeof(buf), stdin);
         if (!cmd)
-            continue;
+            goto retry;
 
         if (!write_active)
             break;
