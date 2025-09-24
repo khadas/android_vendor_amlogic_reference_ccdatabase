@@ -32,7 +32,7 @@ struct ds_connection_s {
     int (*fn_disconnect)(struct ds_connection_s*);
 
     int fd;//for ipserver
-    std::shared_ptr<CCDSClient> client;//for h(a)idlserver
+    sp<CCDSClient> client;//for h(a)idlserver
 };
 
 typedef struct ds_connection_s ds_connection_t;
@@ -104,7 +104,7 @@ ds_conn_t* dataserver_connect(void)
     }
 
     conn->magic = DS_CONN_MAGIC;
-    conn->client = std::make_shared<CCDSClient>();
+    conn->client = new CCDSClient();
 
     conn->fn_read_msg = idl_read_message;
     conn->fn_write_msg = idl_write_message;
