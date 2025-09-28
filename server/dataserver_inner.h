@@ -32,6 +32,8 @@ struct ds_connection_s {
     pthread_t wr_thread;
     pthread_t rd_thread;
     int active;
+    int wr_active;
+    int rd_active;
 
     #define MAX_NAME_SIZE 255
     char device[MAX_NAME_SIZE + 1];

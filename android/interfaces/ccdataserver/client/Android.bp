@@ -80,3 +80,8 @@ cc_library_shared {
     export_include_dirs: ["."],
 }
 
+cc_library_headers {
+    name: "ccdataserver_struct_headers",
+    vendor_available: true,
+    export_include_dirs: ["."],
+}

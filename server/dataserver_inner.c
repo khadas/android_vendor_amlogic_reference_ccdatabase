@@ -122,6 +122,10 @@ int ds_connection_manage_data_in(ds_connection_t *conn)
         ret = process_data_msg(conn, h->body, h->size);
         break;
 
+    case 0x80:/*request disconnect*/
+        ds_inf("data in break due to exit requested");
+        return -3;
+
     default:
         ds_err("unknown msg type[%d]", h->type);
         break;
@@ -140,8 +144,10 @@ int ds_connection_manage_data_out(ds_connection_t *conn)
 
     int flag = ds_rb_get_flag_timeout(&conn->rb, 10/*timeout:10ms*/);
 
-    if (flag & DS_RB_FLAG_EXIT)
+    if (flag & DS_RB_FLAG_EXIT) {
+        ds_inf("data out break due to exit requested");
         return 0;
+    }
 
     if (!(flag & DS_RB_FLAG_READY))
         return -1;
@@ -263,6 +269,8 @@ int ds_connection_start(ds_server_t *server, ds_connection_t *conn, void *priv)
 
     if (conn->start) {
         conn->active = 1;
+        conn->wr_active = 1;
+        conn->rd_active = 1;
         ret = conn->start(conn);
     }
 
@@ -271,6 +279,8 @@ int ds_connection_start(ds_server_t *server, ds_connection_t *conn, void *priv)
 
     } else {
         conn->active = 0;
+        conn->wr_active = 0;
+        conn->rd_active = 0;
 
         if (conn->deinit)
             conn->deinit(conn);

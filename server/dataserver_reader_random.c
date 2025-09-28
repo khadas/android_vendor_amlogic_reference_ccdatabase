@@ -42,12 +42,15 @@ static void *ds_random_read_task(void *args)
         int ret;
 
         pfd[0].fd = inst->fd;
-        pfd[1].fd = inst->fd;
+        pfd[1].fd = inst->evtfd;
         pfd[0].events = pfd[1].events = POLLIN | POLLERR;
 
         ret = poll(pfd, 2, RANDOM_POLL_TIMEOUT);
 
-        if (inst->running && ret > 0 && pfd[0].events & POLLIN) {
+        if (!inst->running)
+            break;
+
+        if (ret > 0 && pfd[0].events & POLLIN) {
 
             ret = read(inst->fd, rand, blk_size);
 
@@ -67,7 +70,7 @@ static void *ds_random_read_task(void *args)
 
                 list_for_each_entry(cb, &inst->callback_list, head) {
                     cb->fn.data_cb((uint8_t *)rand, ret, cb->priv);
-                    cb->fn.ready_cb(0/*stream mode*/, ret, cb->priv);
+                    cb->fn.ready_cb(1/*block mode*/, ret, cb->priv);
                 }
 
                 pthread_mutex_unlock(&inst->callback_list_lock);
@@ -77,7 +80,14 @@ static void *ds_random_read_task(void *args)
         /*as /dev/random is a fake device,
          * slow down the data rate
          */
-        usleep(100 * 1000);/*100ms*/
+        int i;
+        for (i = 0; i < 10; i++) {
+
+            if (!inst->running)
+                break;
+
+            usleep(10 * 1000);/*10ms*/
+        }
     }
 
     if (rand) {

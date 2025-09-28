@@ -153,6 +153,9 @@ CCDSClient::~CCDSClient()
         if (!r.isOk()) {
             LogE("transaction failed in unlinkToDeath.");
         }
+
+        BreakRead();
+
         auto r2 = mRemote->disconnect(mConnectionId);
         if (!r2.isOk()) {
             LogE("transaction failed in disconnect.");
@@ -182,7 +185,7 @@ int CCDSClient::ReadMessage(void *buf, size_t size, int timeout_ms)
 
         uint32_t available = 0;
 
-        if (mStatusReadMQ->readBlocking(&available, 1, timeout_ms * 1000000) != true)
+        if (mStatusReadMQ->readBlocking(&available, 1, timeout_ms * 1000000LL) != true)
             return -2;
 
         if (available > size) {
@@ -204,7 +207,7 @@ int CCDSClient::ReadMessage(void *buf, size_t size, int timeout_ms)
 
         if (mDataReadMQ->readBlocking(static_cast<uint8_t*>(buf),
                 sizeof(ds_msg_head_t),
-                timeout_ms * 1000000) == true) {
+                timeout_ms * 1000000LL) == true) {
 
             ds_msg_head_t *msg = static_cast<ds_msg_head_t*>(buf);
 
@@ -216,7 +219,7 @@ int CCDSClient::ReadMessage(void *buf, size_t size, int timeout_ms)
 
             if (mDataReadMQ->readBlocking((static_cast<uint8_t*>(buf)) + count,
                     msg->size,
-                    timeout_ms * 1000000) == true) {
+                    timeout_ms * 1000000LL) == true) {
                 return count + msg->size;
             } else {
                 LogE("Too slow transaction, FATAL.");
@@ -250,3 +253,13 @@ int CCDSClient::WriteMessage(void *buf, size_t size)
     return size;
 }
 
+void CCDSClient::BreakRead()
+{
+    ds_msg_head_t h_break = {
+        .magic = DS_MAGIC,
+        .type = 0x80,
+        .size = 0,
+    };
+    bool ret = mDataReadMQ->writeBlocking((uint8_t *)&h_break, sizeof(ds_msg_head_t));
+    LogI("read exit requested, %d", ret);
+}

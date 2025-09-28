@@ -33,6 +33,7 @@ cc_library_shared {
     whole_static_libs: [
         "libccdataserver_static",
     ],
+    header_libs: ["ccdataserver_struct_headers"],
     export_include_dirs: ["."],
 }
 

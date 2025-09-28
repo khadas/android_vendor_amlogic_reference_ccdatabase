@@ -17,6 +17,8 @@
 #include <aidl/vendor/amlogic/hardware/ccdataserver/ICCDataServer.h>
 #include <aidl/vendor/amlogic/hardware/ccdataserver/BnCCDataCallback.h>
 
+using android::sp;
+
 using ::aidl::android::hardware::common::fmq::MQDescriptor;
 using ::aidl::android::hardware::common::fmq::SynchronizedReadWrite;
 
@@ -66,6 +68,8 @@ class CCDSClient : public android::RefBase {
         };
 
         std::shared_ptr<CCDSCallback> mCallback;
+
+        void BreakRead();
 };
 
 #endif

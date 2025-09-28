@@ -68,6 +68,8 @@ class CCDSClient : public android::RefBase {
         };
 
         sp<CCDSCallback> mCallback;
+
+        void BreakRead();
 };
 
 #endif

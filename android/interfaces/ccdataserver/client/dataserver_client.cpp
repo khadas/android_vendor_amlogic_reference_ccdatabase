@@ -138,8 +138,18 @@ int dataserver_read_message(ds_conn_t *connection, void *buf, size_t size, int t
         return -1;
     }
 
-    if (conn->fn_read_msg)
-        return conn->fn_read_msg(conn, buf, size, timeout_ms);
+    if (conn->fn_read_msg) {
+
+        int ret = conn->fn_read_msg(conn, buf, size, timeout_ms);
+
+        ds_msg_head_t *msg = static_cast<ds_msg_head_t*>(buf);
+        if (msg->type == 0x80 && msg->size == 0) {
+            ds_inf("break due to disconnecting");
+            return -3;
+        }
+
+        return ret;
+    }
 
     return -3;
 }

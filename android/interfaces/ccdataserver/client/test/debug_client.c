@@ -315,6 +315,11 @@ retry:
 
 static void try_terminate(void)
 {
+    if (VALID_DS_CONN(server)) {
+        dataserver_disconnect(server);
+        server = NULL;
+    }
+
     if (read_active) {
         read_active = 0;
         ds_inf("read thread join");
@@ -327,11 +332,6 @@ static void try_terminate(void)
         ds_inf("write thread join");
         pthread_join(write_thread, NULL);
         ds_inf("write thread joined");
-    }
-
-    if (VALID_DS_CONN(server)) {
-        dataserver_disconnect(server);
-        server = NULL;
     }
 }
 
