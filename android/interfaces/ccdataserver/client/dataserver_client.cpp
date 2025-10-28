@@ -30,8 +30,10 @@ struct ds_connection_s {
     int (*fn_read_msg)(struct ds_connection_s*, void*, size_t, int);
     int (*fn_write_msg)(struct ds_connection_s*, void*, size_t);
     int (*fn_disconnect)(struct ds_connection_s*);
+    int (*fn_destroy)(struct ds_connection_s*);
 
     int fd;//for ipserver
+    int evt_fd;//for ipcserver
     sp<CCDSClient> client;//for h(a)idlserver
 };
 
@@ -87,6 +89,16 @@ static int idl_write_message(ds_connection_t *conn, void *buf, size_t size)
 
 static int idl_disconnect(ds_connection_t *conn)
 {
+    int ret = -3;
+
+    if (conn->client)
+        ret = conn->client->Disconnect();
+
+    return ret;
+}
+
+static int idl_destroy(ds_connection_t *conn)
+{
     if (conn->client)
         conn->client = nullptr;
     conn->magic = 0;
@@ -94,7 +106,6 @@ static int idl_disconnect(ds_connection_t *conn)
 
     return 0;
 }
-
 ds_conn_t* dataserver_connect(void)
 {
     ds_connection_t *conn = new ds_connection_t();
@@ -109,6 +120,7 @@ ds_conn_t* dataserver_connect(void)
     conn->fn_read_msg = idl_read_message;
     conn->fn_write_msg = idl_write_message;
     conn->fn_disconnect = idl_disconnect;
+    conn->fn_destroy = idl_destroy;
 
     return (ds_conn_t *)conn;
 }
@@ -125,6 +137,21 @@ int dataserver_disconnect(ds_conn_t *connection)
 
     if (conn->fn_disconnect)
         return conn->fn_disconnect(conn);
+
+    return 0;
+}
+
+int dataserver_destroy(ds_conn_t *connection)
+{
+    ds_connection_t *conn = (ds_connection_t *)connection;
+
+    if (!VALID_DS_CONN(conn) || conn->magic != DS_CONN_MAGIC) {
+        ds_err("bad parameter");
+        return -1;
+    }
+
+    if (conn->fn_destroy)
+        return conn->fn_destroy(conn);
 
     return 0;
 }
@@ -173,6 +200,7 @@ int dataserver_write_message(ds_conn_t *connection, void *buf, size_t size)
 
 #include <sys/socket.h>
 #include <sys/un.h>
+#include <sys/eventfd.h>
 #include <poll.h>
 
 
@@ -186,15 +214,18 @@ static int socket_read(ds_connection_t *conn,
 {
     int left = size;
     int fd = conn->fd;
+    int evt_fd = conn->evt_fd;
 
     for (;;) {
-        struct pollfd fds[1];
+        struct pollfd fds[2];
 
-        memset(fds, 0, sizeof(struct pollfd));
+        memset(fds, 0, sizeof(fds));
         fds[0].fd = fd;
         fds[0].events = POLLIN | POLLERR;
+        fds[1].fd = evt_fd;
+        fds[1].events = POLLIN | POLLERR;
 
-        int ret = poll(fds, 1, timeout_ms);
+        int ret = poll(fds, 2, timeout_ms);
 
         if (ret == 0)
             return -2;
@@ -203,7 +234,10 @@ static int socket_read(ds_connection_t *conn,
 
         ret = 0;
 
-        if (fds[0].revents & POLLIN) {
+        if (!(fds[0].revents & POLLIN))
+            return -3;
+
+        {
             ret = read(fd, buf + (size - left), left);
             if (ret <= 0) {
                 if (errno == EAGAIN)
@@ -331,14 +365,37 @@ static int socket_write_message(ds_connection_t *conn, void *buf, size_t size)
 
 static int socket_disconnect(ds_connection_t *conn)
 {
-    if (conn->fd >= 0) {
-        close(conn->fd);
+    ds_inf("disconnecting...");
 
+    if (conn->fd >= 0) {
+        int64_t pad = 1;
+        write(conn->evt_fd, &pad, sizeof(pad));
+
+        close(conn->fd);
         conn->fd = -1;
+    }
+
+    ds_inf("disconnected.");
+
+    return 0;
+}
+
+static int socket_destroy(ds_connection_t *conn)
+{
+    ds_inf("destroying...");
+
+    if (conn->magic == DS_CONN_MAGIC) {
         conn->magic = 0;
+
+        if (conn->evt_fd >= 0) {
+            close(conn->evt_fd);
+            conn->evt_fd = -1;
+        }
 
         delete conn;
     }
+
+    ds_inf("destroyed.");
 
     return 0;
 }
@@ -351,6 +408,8 @@ static char ds_server_path_default[] = "/run/ccdataserver.sock";
 
 ds_conn_t* dataserver_connect_socket(void)
 {
+    ds_inf("connecting...");
+
     char *server_path = getenv("CCDATASERVER_SOCKET");
     if (!server_path) {
         server_path = ds_server_path_default;
@@ -398,10 +457,14 @@ ds_conn_t* dataserver_connect_socket(void)
 
     conn->magic = DS_CONN_MAGIC;
     conn->fd = sockfd;
+    conn->evt_fd = eventfd(0, 0);
 
     conn->fn_read_msg = socket_read_message;
     conn->fn_write_msg = socket_write_message;
     conn->fn_disconnect = socket_disconnect;
+    conn->fn_destroy = socket_destroy;
+
+    ds_inf("connected.");
 
     return (ds_conn_t *)conn;
 }
@@ -415,6 +478,8 @@ ds_conn_t* dataserver_connect_socket(void)
 
 ds_conn_t* dataserver_connect_ip(uint32_t addr, uint32_t port)
 {
+    ds_inf("connecting...");
+
     int sockfd = -1;
     if ((sockfd = socket(AF_INET, SOCK_STREAM, 0)) < 0) {
         ds_err("open socket fail");
@@ -470,10 +535,14 @@ ds_conn_t* dataserver_connect_ip(uint32_t addr, uint32_t port)
 
     conn->magic = DS_CONN_MAGIC;
     conn->fd = sockfd;
+    conn->evt_fd = eventfd(0, 0);
 
     conn->fn_read_msg = socket_read_message;
     conn->fn_write_msg = socket_write_message;
     conn->fn_disconnect = socket_disconnect;
+    conn->fn_destroy = socket_destroy;
+
+    ds_inf("connected.");
 
     return (ds_conn_t *)conn;
 }

@@ -20,6 +20,7 @@ typedef struct {
     #define DS_CONN_MAGIC ((int)('d'<<24|'a'<<16)|'s'<<8|'r')
 
     int fd;
+    int evt_fd;
 } ds_connection_t;
 
 static char *ds_server_path_default = "/run/ccdataserver.sock";
@@ -34,15 +35,18 @@ static int dataserver_read(ds_connection_t *conn,
 {
     int left = size;
     int fd = conn->fd;
+    int evt_fd = conn->evt_fd;
 
     for (;;) {
-        struct pollfd fds[1];
+        struct pollfd fds[2];
 
-        memset(fds, 0, sizeof(struct pollfd));
+        memset(fds, 0, sizeof(fds));
         fds[0].fd = fd;
         fds[0].events = POLLIN | POLLERR;
+        fds[1].fd = evt_fd;
+        fds[1].events = POLLIN | POLLERR;
 
-        int ret = poll(fds, 1, timeout_ms);
+        int ret = poll(fds, 2, timeout_ms);
 
         if (ret == 0)
             return -2;
@@ -51,7 +55,10 @@ static int dataserver_read(ds_connection_t *conn,
 
         ret = 0;
 
-        if (fds[0].revents & POLLIN) {
+        if (!(fds[0].revents & POLLIN))
+            return -3;
+
+        {
             ret = read(fd, buf + (size - left), left);
             if (ret <= 0) {
                 if (errno == EAGAIN)
@@ -114,6 +121,8 @@ static uint32_t ds_time_now(void)
 
 ds_conn_t* dataserver_connect(void)
 {
+    ds_inf("connecting...");
+
     char *server_path = getenv("CCDATASERVER_SOCKET");
     if (!server_path) {
         server_path = ds_server_path_default;
@@ -161,6 +170,9 @@ ds_conn_t* dataserver_connect(void)
 
     conn->magic = DS_CONN_MAGIC;
     conn->fd = sockfd;
+    conn->evt_fd = eventfd(0, 0);
+
+    ds_inf("connected.");
 
     return (ds_conn_t *)conn;
 }
@@ -247,19 +259,47 @@ int dataserver_disconnect(ds_conn_t *connection)
 {
     ds_connection_t *conn = (ds_connection_t *)connection;
 
+    ds_inf("disconnecting...");
+
     if (!VALID_DS_CONN(conn) || conn->magic != DS_CONN_MAGIC) {
         ds_err("bad parameter");
         return -1;
     }
 
     if (conn->fd >= 0) {
+        int64_t pad = 1;
+        write(conn->evt_fd, &pad, sizeof(pad));
+
         close(conn->fd);
-
         conn->fd = -1;
-        conn->magic = 0;
 
+        if (conn->evt_fd >= 0) {
+            close(conn->evt_fd);
+            conn->evt_fd = -1;
+        }
+
+        conn->magic = 0;
         free(conn);
     }
+
+    ds_inf("disconnected.");
+
+    return 0;
+}
+
+int dataserver_destroy(ds_conn_t *connection)
+{
+    ds_connection_t *conn = (ds_connection_t *)connection;
+
+    ds_inf("destroying...");
+/*
+    if (!VALID_DS_CONN(conn) || conn->magic != DS_CONN_MAGIC) {
+        ds_err("bad parameter");
+        return -1;
+    }
+*/
+
+    ds_inf("destroyed.");
 
     return 0;
 }
@@ -323,6 +363,7 @@ ds_conn_t* dataserver_connect_ip(uint32_t addr, uint32_t port)
 
     conn->magic = DS_CONN_MAGIC;
     conn->fd = sockfd;
+    conn->evt_fd = eventfd(0, 0);
 
     return (ds_conn_t *)conn;
 }

@@ -35,8 +35,10 @@ class CCDSClient : public android::RefBase {
         int ReadMessage(void *buf, size_t size, int timeout_ms);
         int WriteMessage(void *buf, size_t size);
 
+        int Disconnect();
+
     private:
-        bool Connect();
+        bool doConnect();
         void prepareMQ(int size, bool isRead);
 
         std::shared_ptr<ICCDataServer> mRemote;
@@ -70,6 +72,8 @@ class CCDSClient : public android::RefBase {
         std::shared_ptr<CCDSCallback> mCallback;
 
         void BreakRead();
+
+        bool mServerDied;
 };
 
 #endif

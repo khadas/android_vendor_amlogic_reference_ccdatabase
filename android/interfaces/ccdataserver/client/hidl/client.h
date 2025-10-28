@@ -1,3 +1,11 @@
+/*
+* Copyright (c) 202X Amlogic, Inc. All rights reserved.
+*
+* This source code is subject to the terms and conditions defined in the
+* file 'LICENSE' which is part of this source code package.
+*
+* Description:
+*/
 
 #ifndef _CCDS_CLIENT_HIDL_H_
 #define _CCDS_CLIENT_HIDL_H_
@@ -27,8 +35,10 @@ class CCDSClient : public android::RefBase {
         int ReadMessage(void *buf, size_t size, int timeout_ms);
         int WriteMessage(void *buf, size_t size);
 
+        int Disconnect();
+
     private:
-        bool Connect();
+        bool doConnect();
         void prepareMQ(int size, bool isRead);
 
         class CCDSDeathRecipient : public android::hardware::hidl_death_recipient {
@@ -70,6 +80,8 @@ class CCDSClient : public android::RefBase {
         sp<CCDSCallback> mCallback;
 
         void BreakRead();
+
+        bool mServerDied;
 };
 
 #endif

@@ -15,6 +15,7 @@ typedef struct ds_conn_s ds_conn_t;
 #define VALID_DS_CONN(_conn_) ((_conn_) != NULL)
 
 /**Open a connection to server
+ * Do not forget to destroy() after disconnec()
  * \return  the connection handle
  */
 ds_conn_t* dataserver_connect(void);
@@ -39,12 +40,20 @@ int dataserver_read_message(ds_conn_t *connection, void *buf, size_t size, int t
  */
 int dataserver_write_message(ds_conn_t *connection, void *buf, size_t size);
 
-/**Close a connection to server
+/**Close a connection to server, break the read_message()
  * \param connection  the connection handle
  * \retval 0  OK
  * \retval <0 Error
  */
 int dataserver_disconnect(ds_conn_t *connection);
+
+/**Destroy the connection
+ * \param connection  the connection handle
+ * \retval 0  OK
+ * \retval <0 Error
+ */
+int dataserver_destroy(ds_conn_t *connection);
+
 
 #ifdef __cplusplus
 }

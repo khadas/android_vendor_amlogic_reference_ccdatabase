@@ -26,7 +26,7 @@
 
 using ::aidl::vendor::amlogic::hardware::ccdataserver::CCDataServer;
 
-static const char ds_server_path_default[] = "/run/ccdataserver.sock";
+static const char ds_server_path_default[] = "/tmp/ccdataserver.sock";
 
 int main(int argc, char *argv[])
 {

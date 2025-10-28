@@ -316,28 +316,45 @@ retry:
 
 static void try_terminate(void)
 {
+    int join_read = 0;
+    int join_write = 0;
+
     if (read_active) {
         read_active = 0;
+        join_read = 1;
+    }
+
+    if (write_active) {
+        write_active = 0;
+        join_write = 1;
+    }
+
+    if (VALID_DS_CONN(server)) {
+        dataserver_disconnect(server);
+    }
+
+    if (join_read) {
         ds_inf("read thread join");
         pthread_join(read_thread, NULL);
         ds_inf("read thread joined");
     }
 
-    if (write_active) {
-        write_active = 0;
+    if (join_write) {
         ds_inf("write thread join");
         pthread_join(write_thread, NULL);
         ds_inf("write thread joined");
     }
 
     if (VALID_DS_CONN(server)) {
-        dataserver_disconnect(server);
+        dataserver_destroy(server);
         server = NULL;
     }
 }
 
 static void sig_handler(int signo)
 {
+    (void)signo;
+
     try_terminate();
     exit(0);
 }
@@ -350,6 +367,7 @@ int main(int argc, char *argv[])
 {
     struct in_addr addr;
     uint32_t port;
+    int sig = 0;
 
     if (argc > 1) {
         if (inet_aton(argv[1], &addr) != 0
@@ -359,13 +377,18 @@ int main(int argc, char *argv[])
         server = dataserver_connect();
     }
 
+    if (strstr(argv[0], "sig"))
+        sig = 1;
+
     if (!VALID_DS_CONN(server)) {
         ds_err("connect to dataserver failed.");
         return -1;
     }
 
-    signal(SIGINT, sig_handler);
-    signal(SIGTERM, sig_handler);
+    if (sig) {
+        signal(SIGINT, sig_handler);
+        signal(SIGTERM, sig_handler);
+    }
 
     read_active = 1;
     write_active = 1;

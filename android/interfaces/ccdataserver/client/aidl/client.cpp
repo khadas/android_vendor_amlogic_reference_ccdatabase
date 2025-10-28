@@ -28,11 +28,15 @@ void CCDSClient::onBinderDied(void *cookie)
 
     CCDSClient *client =  static_cast<CCDSClient*>(cookie);
     if (client) {
+        client->mServerDied = true;
+        client->BreakRead();
+        /*
         client->mRemote = nullptr;
         client->mStatusWriteMQ = nullptr;
         client->mDataWriteMQ = nullptr;
         client->mStatusReadMQ = nullptr;
         client->mDataReadMQ = nullptr;
+        */
     }
 }
 
@@ -41,8 +45,10 @@ void CCDSClient::onCallbackUnlinked(void *cookie)
     (void)(cookie);
 }
 
-bool CCDSClient::Connect()
+bool CCDSClient::doConnect()
 {
+    LogI("connecting...");
+
     const std::string inst = std::string() + ICCDataServer::descriptor + "/default";
     int retry = 20;
 
@@ -70,14 +76,16 @@ bool CCDSClient::Connect()
         return false;
     }
 
+    LogI("got CCDataServer"/*, ccdataserver::V1_0::toString(mRemote).c_str()*/);
+
     ::ndk::ScopedAStatus ret = mRemote->connect((int64_t *)&mConnectionId);
     if (!ret.isOk()) {
-        LogE("connect failed.");
+        LogE("connection fail.");
         return false;
     }
 
-    LogI("server connected, connection:%#llx", mConnectionId);
-    LogI("got CCDataServer"/*, ccdataserver::V1_0::toString(mRemote).c_str()*/);
+    LogI("connected. connection:%#llx", mConnectionId);
+
 
     LogI("linkToDeath...");
     mDeathRecipient = ::ndk::ScopedAIBinder_DeathRecipient(AIBinder_DeathRecipient_new(&CCDSClient::onBinderDied));
@@ -140,16 +148,35 @@ CCDSClient::CCDSClient()
 {
     LogI("initializing...");
 
-    if (Connect()) {
+    mServerDied = false;
+
+    if (doConnect()) {
         prepareWriteMQ(10 * 1024);
         prepareReadMQ(10 * 1024);
     }
+    LogI("initialized.");
 }
 
 CCDSClient::~CCDSClient()
 {
-    LogI("~CCDSClient.");
+    LogI("~CCDSClient...");
 
+    if (mRemote != nullptr/* && mDeathRecipient != nullptr*/) {
+        mRemote = nullptr;
+        mCallback = nullptr;
+
+        mStatusWriteMQ = nullptr;
+        mDataWriteMQ = nullptr;
+        mStatusReadMQ = nullptr;
+        mDataReadMQ = nullptr;
+    }
+
+    LogI("Destroyed.");
+}
+
+int CCDSClient::Disconnect()
+{
+    LogI("disconnecting...");
     if (mRemote != nullptr/* && mDeathRecipient != nullptr*/) {
         binder_status_t status = AIBinder_unlinkToDeath(
                 mRemote->asBinder().get(),
@@ -167,23 +194,15 @@ CCDSClient::~CCDSClient()
             LogE("transaction failed in disconnect.");
         }
 
-        mRemote = nullptr;
         //mDeathRecipient = nullptr;
-        mCallback = nullptr;
-
-        mStatusWriteMQ = nullptr;
-        mDataWriteMQ = nullptr;
-        mStatusReadMQ = nullptr;
-        mDataReadMQ = nullptr;
     }
-
-    LogI("Destroyed.");
+    LogI("disconnected.");
+    return 0;
 }
-
 
 int CCDSClient::ReadMessage(void *buf, size_t size, int timeout_ms)
 {
-    if (mRemote == nullptr/* || mDeathRecipient == nullptr*/)
+    if (mRemote == nullptr/* || mDeathRecipient == nullptr*/ || mServerDied)
         return -3;
 
     if (mStatusReadMQ && mStatusReadMQ->isValid()) {
@@ -208,7 +227,7 @@ int CCDSClient::ReadMessage(void *buf, size_t size, int timeout_ms)
     } else {
 
         if (!mDataReadMQ || !mDataReadMQ->isValid())
-            return 0;
+            return -3;
 
         if (mDataReadMQ->readBlocking(static_cast<int8_t*>(buf),
                 sizeof(ds_msg_head_t),
@@ -221,6 +240,9 @@ int CCDSClient::ReadMessage(void *buf, size_t size, int timeout_ms)
                 LogE("Insufficient buffer, required[%zd] now[%zd]", count + msg->size, size);
                 return -3;
             }
+
+            if (!msg->size)
+                return count;
 
             if (mDataReadMQ->readBlocking((static_cast<int8_t*>(buf)) + count,
                     msg->size,
@@ -241,7 +263,7 @@ int CCDSClient::ReadMessage(void *buf, size_t size, int timeout_ms)
 
 int CCDSClient::WriteMessage(void *buf, size_t size)
 {
-    if (mRemote == nullptr/* || mDeathRecipient == nullptr*/)
+    if (mRemote == nullptr/* || mDeathRecipient == nullptr*/ || mServerDied)
         return -3;
 
     if (!mDataWriteMQ || !mDataWriteMQ->isValid())
@@ -250,7 +272,7 @@ int CCDSClient::WriteMessage(void *buf, size_t size)
     if (mDataWriteMQ->write(static_cast<int8_t*>(buf), size) != true)
         return -3;
 
-	int32_t s = size;
+    int32_t s = size;
     if (mStatusWriteMQ && mStatusWriteMQ->isValid()) {
         if (mStatusWriteMQ->write(&s, 1) != true)
             return -3;
@@ -265,6 +287,9 @@ void CCDSClient::BreakRead()
         .type = 0x80,
         .size = 0,
     };
-    bool ret = mDataReadMQ->writeBlocking((int8_t *)&h_break, sizeof(ds_msg_head_t));
+    bool ret = false;
+
+    if (mDataReadMQ && mDataReadMQ->isValid())
+        ret = mDataReadMQ->writeBlocking((int8_t *)&h_break, sizeof(ds_msg_head_t));
     LogI("read exit requested, %d", ret);
 }
