@@ -19,6 +19,9 @@
 #define LogI(_fmt, ...) ALOGI(_fmt, ##__VA_ARGS__)
 #define LogE(_fmt, ...) ALOGE(_fmt, ##__VA_ARGS__)
 
+#define LogIConn(_fmt, ...) LogI("Conn[%llx] " _fmt, mConnectionId, ##__VA_ARGS__)
+#define LogEConn(_fmt, ...) LogE("Conn[%llx] " _fmt, mConnectionId, ##__VA_ARGS__)
+
 int CCDSClient::mDeathCount = 0;
 
 void CCDSClient::onBinderDied(void *cookie)
@@ -28,6 +31,7 @@ void CCDSClient::onBinderDied(void *cookie)
 
     CCDSClient *client =  static_cast<CCDSClient*>(cookie);
     if (client) {
+        LogE("cookie:%p Conn:%llx", cookie, client->mConnectionId);
         client->mServerDied = true;
         client->BreakRead();
         /*
@@ -87,20 +91,19 @@ bool CCDSClient::doConnect()
     LogI("connected. connection:%#llx", mConnectionId);
 
 
-    LogI("linkToDeath...");
+    LogIConn("linkToDeath...");
     mDeathRecipient = ::ndk::ScopedAIBinder_DeathRecipient(AIBinder_DeathRecipient_new(&CCDSClient::onBinderDied));
     AIBinder_DeathRecipient_setOnUnlinked(mDeathRecipient.get(), &CCDSClient::onCallbackUnlinked);
 
     auto linked = AIBinder_linkToDeath(mRemote->asBinder().get(), mDeathRecipient.get(), this);
     if (linked != STATUS_OK) {
-        LogE("failed to linkToDeath.");
+        LogEConn("failed to linkToDeath.");
     } else {
-        LogI("linkToDeath ok.");
+        LogIConn("linkToDeath ok.");
     }
 
     mCallback = ::ndk::SharedRefBase::make<CCDSCallback>();
     ret = mRemote->setCallback(mConnectionId, mCallback);
-
 
     return true;
 }
@@ -128,13 +131,13 @@ void CCDSClient::prepareMQ(int size, bool isRead)
     }
 
     if (!ret.isOk() || err) {
-        LogE("prepare %s MQ failed.", isRead?"reading":"writing");
+        LogEConn("prepare %s MQ failed.", isRead?"reading":"writing");
     }
 
     tmpDataMQ = std::make_unique<DataMQ>(queueDescr, true);
 
     if (!tmpDataMQ || !tmpDataMQ->isValid()) {
-        LogE("Invalid %s MQ", isRead?"reading":"writing");
+        LogEConn("Invalid %s MQ", isRead?"reading":"writing");
     }
 
     if (isRead) {
@@ -159,7 +162,7 @@ CCDSClient::CCDSClient()
 
 CCDSClient::~CCDSClient()
 {
-    LogI("~CCDSClient...");
+    LogIConn("~CCDSClient...");
 
     if (mRemote != nullptr/* && mDeathRecipient != nullptr*/) {
         mRemote = nullptr;
@@ -176,14 +179,15 @@ CCDSClient::~CCDSClient()
 
 int CCDSClient::Disconnect()
 {
-    LogI("disconnecting...");
+    LogIConn("disconnecting...");
+
     if (mRemote != nullptr/* && mDeathRecipient != nullptr*/) {
         binder_status_t status = AIBinder_unlinkToDeath(
                 mRemote->asBinder().get(),
                 mDeathRecipient.get(),
                 this);
         if (status != STATUS_OK) {
-            LogE("transaction failed in unlinkToDeath.");
+            LogEConn("transaction failed in unlinkToDeath.");
         }
 
         BreakRead();
@@ -191,12 +195,13 @@ int CCDSClient::Disconnect()
         int32_t err;
         ::ndk::ScopedAStatus ret2 = mRemote->disconnect(mConnectionId, &err);
         if (!ret2.isOk()) {
-            LogE("transaction failed in disconnect.");
+            LogEConn("transaction failed in disconnect.");
         }
 
         //mDeathRecipient = nullptr;
     }
-    LogI("disconnected.");
+
+    LogIConn("disconnected.");
     return 0;
 }
 
@@ -213,14 +218,14 @@ int CCDSClient::ReadMessage(void *buf, size_t size, int timeout_ms)
             return -2;
 
         if (available > size) {
-            LogE("Insufficient buffer, required[%zd] now[%zd]", available, size);
+            LogEConn("Insufficient buffer, required[%zd] now[%zd]", available, size);
             return -3;
         }
 
         if (mDataReadMQ->read(static_cast<int8_t*>(buf), available) == true) {
             return available;
         } else {
-            LogE("ccdataserver internal error, FATAL");
+            LogEConn("ccdataserver internal error, FATAL");
             return -3;
         }
 
@@ -237,7 +242,7 @@ int CCDSClient::ReadMessage(void *buf, size_t size, int timeout_ms)
 
             int count = sizeof(ds_msg_head_t);
             if ((count + msg->size) > size) {
-                LogE("Insufficient buffer, required[%zd] now[%zd]", count + msg->size, size);
+                LogEConn("Insufficient buffer, required[%zd] now[%zd]", count + msg->size, size);
                 return -3;
             }
 
@@ -249,7 +254,7 @@ int CCDSClient::ReadMessage(void *buf, size_t size, int timeout_ms)
                     timeout_ms * 1000000LL) == true) {
                 return count + msg->size;
             } else {
-                LogE("Too slow transaction, FATAL.");
+                LogEConn("Too slow transaction, FATAL.");
                 return -3;
             }
         } else {
@@ -291,5 +296,5 @@ void CCDSClient::BreakRead()
 
     if (mDataReadMQ && mDataReadMQ->isValid())
         ret = mDataReadMQ->writeBlocking((int8_t *)&h_break, sizeof(ds_msg_head_t));
-    LogI("read exit requested, %d", ret);
+    LogIConn("read exit requested, %d", ret);
 }

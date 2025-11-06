@@ -15,6 +15,9 @@
 #define ds_inf(_fmt_,...) printf("I %s:%d "_fmt_"\n", __func__, __LINE__, ##__VA_ARGS__)
 #define ds_err(_fmt_,...) printf("E %s:%d "_fmt_"\n", __func__, __LINE__, ##__VA_ARGS__)
 
+#define ds_conn_inf(_fmt_,...) printf("I %s:%d conn/fd[%p/%d] "_fmt_"\n", __func__, __LINE__, conn, conn? conn->fd:-1, ##__VA_ARGS__)
+#define ds_conn_err(_fmt_,...) printf("E %s:%d conn/fd[%p/%d] "_fmt_"\n", __func__, __LINE__, conn, conn? conn->fd:-1, ##__VA_ARGS__)
+
 typedef struct {
     int magic;
     #define DS_CONN_MAGIC ((int)('d'<<24|'a'<<16)|'s'<<8|'r')
@@ -172,7 +175,7 @@ ds_conn_t* dataserver_connect(void)
     conn->fd = sockfd;
     conn->evt_fd = eventfd(0, 0);
 
-    ds_inf("connected.");
+    ds_conn_inf("connected.");
 
     return (ds_conn_t *)conn;
 }
@@ -201,7 +204,7 @@ int dataserver_read_message(ds_conn_t *connection, void *buf, size_t size, int t
     int ret = dataserver_read(conn, (uint8_t *)&msg, sizeof(ds_msg_head_t), timeout_ms);
 
     if (ret <= -3) {
-        ds_err("read msg head fail (%d)", ret);
+        ds_conn_err("read msg head fail (%d)", ret);
         return ret;
     } else if (ret == -2)
         /*time out*/
@@ -216,7 +219,7 @@ int dataserver_read_message(ds_conn_t *connection, void *buf, size_t size, int t
 
         if (msg.size) {
             if ((msg.size + sizeof(ds_msg_head_t)) > size) {
-                ds_err("insufficient buffer, required[%zd] now[%zd]", msg.size + sizeof(ds_msg_head_t), size);
+                ds_conn_err("insufficient buffer, required[%zd] now[%zd]", msg.size + sizeof(ds_msg_head_t), size);
                 return -3;
             }
 
@@ -225,7 +228,7 @@ int dataserver_read_message(ds_conn_t *connection, void *buf, size_t size, int t
             if (ret == msg.size)
                 count += ret;
             else {
-                ds_err("read msg body fail (size:%d), err(%d)", msg.size, ret);
+                ds_conn_err("read msg body fail (size:%d), err(%d)", msg.size, ret);
             }
         }
     }
@@ -259,7 +262,7 @@ int dataserver_disconnect(ds_conn_t *connection)
 {
     ds_connection_t *conn = (ds_connection_t *)connection;
 
-    ds_inf("disconnecting...");
+    ds_conn_inf("disconnecting...");
 
     if (!VALID_DS_CONN(conn) || conn->magic != DS_CONN_MAGIC) {
         ds_err("bad parameter");
@@ -280,9 +283,10 @@ int dataserver_disconnect(ds_conn_t *connection)
 
         conn->magic = 0;
         free(conn);
+        conn = NULL;
     }
 
-    ds_inf("disconnected.");
+    ds_conn_inf("disconnected.");
 
     return 0;
 }
@@ -291,7 +295,7 @@ int dataserver_destroy(ds_conn_t *connection)
 {
     ds_connection_t *conn = (ds_connection_t *)connection;
 
-    ds_inf("destroying...");
+    ds_conn_inf("destroying...");
 /*
     if (!VALID_DS_CONN(conn) || conn->magic != DS_CONN_MAGIC) {
         ds_err("bad parameter");
@@ -308,6 +312,8 @@ int dataserver_destroy(ds_conn_t *connection)
 
 ds_conn_t* dataserver_connect_ip(uint32_t addr, uint32_t port)
 {
+    ds_inf("connecting...");
+
     int sockfd = -1;
     if ((sockfd = socket(AF_INET, SOCK_STREAM, 0)) < 0) {
         ds_err("open socket fail");
@@ -364,6 +370,8 @@ ds_conn_t* dataserver_connect_ip(uint32_t addr, uint32_t port)
     conn->magic = DS_CONN_MAGIC;
     conn->fd = sockfd;
     conn->evt_fd = eventfd(0, 0);
+
+    ds_conn_inf("connected.");
 
     return (ds_conn_t *)conn;
 }

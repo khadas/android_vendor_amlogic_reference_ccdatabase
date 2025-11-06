@@ -22,6 +22,8 @@
 #define ds_inf(_fmt_,...) ALOGI("%s:%d " _fmt_"\n", __func__, __LINE__, ##__VA_ARGS__)
 #define ds_err(_fmt_,...) ALOGE("%s:%d " _fmt_"\n", __func__, __LINE__, ##__VA_ARGS__)
 
+#define ds_conn_inf(_fmt_,...) ALOGI("%s:%d conn[%p] fd[%d] " _fmt_"\n", __func__, __LINE__, conn, conn->fd, ##__VA_ARGS__)
+#define ds_conn_err(_fmt_,...) ALOGE("%s:%d conn[%p] fd[%d] " _fmt_"\n", __func__, __LINE__, conn, conn->fd, ##__VA_ARGS__)
 
 struct ds_connection_s {
     int magic;
@@ -316,7 +318,7 @@ static int socket_read_message(ds_connection_t *conn, void *buf, size_t size, in
     int ret = socket_read(conn, (uint8_t *)&msg, sizeof(ds_msg_head_t), timeout_ms);
 
     if (ret <= -3) {
-        ds_err("read msg head fail (%d)", ret);
+        ds_conn_err("read msg head fail (%d)", ret);
         return ret;
     } else if (ret == -2)
         /*time out*/
@@ -331,7 +333,7 @@ static int socket_read_message(ds_connection_t *conn, void *buf, size_t size, in
 
         if (msg.size) {
             if ((msg.size + sizeof(ds_msg_head_t)) > size) {
-                ds_err("insufficient buffer, required[%zd] now[%zd]", msg.size + sizeof(ds_msg_head_t), size);
+                ds_conn_err("insufficient buffer, required[%zd] now[%zd]", msg.size + sizeof(ds_msg_head_t), size);
                 return -3;
             }
 
@@ -340,7 +342,7 @@ static int socket_read_message(ds_connection_t *conn, void *buf, size_t size, in
             if (ret == msg.size)
                 count += ret;
             else {
-                ds_err("read msg body fail (size:%d), err(%d)", msg.size, ret);
+                ds_conn_err("read msg body fail (size:%d), err(%d)", msg.size, ret);
             }
         }
     }
@@ -365,7 +367,7 @@ static int socket_write_message(ds_connection_t *conn, void *buf, size_t size)
 
 static int socket_disconnect(ds_connection_t *conn)
 {
-    ds_inf("disconnecting...");
+    ds_conn_inf("disconnecting...");
 
     if (conn->fd >= 0) {
         int64_t pad = 1;
@@ -375,14 +377,14 @@ static int socket_disconnect(ds_connection_t *conn)
         conn->fd = -1;
     }
 
-    ds_inf("disconnected.");
+    ds_conn_inf("disconnected.");
 
     return 0;
 }
 
 static int socket_destroy(ds_connection_t *conn)
 {
-    ds_inf("destroying...");
+    ds_conn_inf("destroying...");
 
     if (conn->magic == DS_CONN_MAGIC) {
         conn->magic = 0;
@@ -464,7 +466,7 @@ ds_conn_t* dataserver_connect_socket(void)
     conn->fn_disconnect = socket_disconnect;
     conn->fn_destroy = socket_destroy;
 
-    ds_inf("connected.");
+    ds_conn_inf("connected.");
 
     return (ds_conn_t *)conn;
 }
@@ -542,7 +544,7 @@ ds_conn_t* dataserver_connect_ip(uint32_t addr, uint32_t port)
     conn->fn_disconnect = socket_disconnect;
     conn->fn_destroy = socket_destroy;
 
-    ds_inf("connected.");
+    ds_conn_inf("connected.");
 
     return (ds_conn_t *)conn;
 }
