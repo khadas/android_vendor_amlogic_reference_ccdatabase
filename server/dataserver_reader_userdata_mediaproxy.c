@@ -311,7 +311,7 @@ static void *ds_userdata_mediaproxy_read_task(void *args)
             continue;
 
         do {
-
+            buf.data.buf_info.size = buf_size;
             ret = ioctl(inst->fd, MEDIAPROXY_GET_BUF_INFO, &buf);
 
             if (ret < 0) {
