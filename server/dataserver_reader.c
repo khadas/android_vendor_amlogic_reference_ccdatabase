@@ -228,6 +228,7 @@ int ds_reader_stop(char *devname,
     }
 
     if (inst_found) {
+        int callback_lists_all_empty = 0;
 
         pthread_mutex_lock(&inst->callback_list_lock);
 
@@ -252,10 +253,13 @@ int ds_reader_stop(char *devname,
             }
         }
 
+        if (list_empty(&inst->callback_list) && list_empty(&inst->callback_wait_list))
+            callback_lists_all_empty = 1;
+
         pthread_mutex_unlock(&inst->callback_list_lock);
 
         /*if no callback in the inst, stop the inst*/
-        if (list_empty(&inst->callback_list)) {
+        if (callback_lists_all_empty) {
 
             list_del(&inst->head);
 
